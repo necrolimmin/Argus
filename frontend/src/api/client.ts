@@ -1,4 +1,3 @@
-import { load, save } from "../lib/storage";
 import type {
   ApiKey,
   ApiKeyCreated,
@@ -33,8 +32,36 @@ import type {
 } from "./types";
 
 const TOKEN_KEY = "argus.token";
+const LEFT_KEY = "argus.leftAt";
+// A reload comes back within seconds; anything later is the browser reopening what it had.
+const RELOAD_MS = 20_000;
 
-let token: string | null = load<string | null>(TOKEN_KEY, null);
+/*
+ * The sign-in lives as long as the tab: it is kept in sessionStorage, so a
+ * closed browser or a new tab opens on the sign-in page. Some browsers bring a
+ * closed tab back together with its sessionStorage ("continue where you left
+ * off"); the time the page was left tells that apart from a reload.
+ */
+function readToken(): string | null {
+  try {
+    localStorage.removeItem(TOKEN_KEY); // where it was kept before, for 12 hours
+    const left = Number(sessionStorage.getItem(LEFT_KEY) ?? 0);
+    sessionStorage.removeItem(LEFT_KEY);
+    if (left && Date.now() - left > RELOAD_MS) sessionStorage.removeItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+let token: string | null = readToken();
+window.addEventListener("pagehide", () => {
+  try {
+    sessionStorage.setItem(LEFT_KEY, String(Date.now()));
+  } catch {
+    /* storage is off: the sign-in then lasts until the page is closed */
+  }
+});
 let onUnauthorized: () => void = () => {};
 
 export function getToken() {
@@ -43,7 +70,12 @@ export function getToken() {
 
 export function setToken(value: string | null) {
   token = value;
-  save(TOKEN_KEY, value);
+  try {
+    if (value === null) sessionStorage.removeItem(TOKEN_KEY);
+    else sessionStorage.setItem(TOKEN_KEY, value);
+  } catch {
+    /* kept in memory only */
+  }
 }
 
 export function handleUnauthorized(cb: () => void) {
