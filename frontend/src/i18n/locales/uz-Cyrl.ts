@@ -91,6 +91,8 @@ const uzCyrl: Locale = {
     patrolPlay: "Давом этиш",
     patrolPrev: "Олдинги",
     patrolNext: "Кейинги",
+    patrolHide: "Панелни йиғиш",
+    patrolShow: "Панелни очиш",
     patrolEvery: "Алмашиш ҳар",
     patrolSeconds: "{{n}} с",
     lead: "Бўлинмани танланг ва камераларни белгиланг: улар деворда пайдо бўлади.",

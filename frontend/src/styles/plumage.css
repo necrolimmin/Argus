@@ -968,3 +968,32 @@ input[type="radio"],
 .login-card .login-captcha .input::placeholder {
   letter-spacing: 0;
 }
+
+/* ------------------------------------------------------------ patrol bar */
+
+/* Folded, the bar is only the counter and the line of the camera's turn:
+   the picture stays clear. */
+.patrol-bar.folded {
+  width: auto;
+  padding: 0;
+  gap: 0;
+}
+
+.patrol-unfold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 7px var(--sp-3) 9px;
+  border: 0;
+  background: none;
+  color: var(--on-video);
+  cursor: pointer;
+}
+
+.patrol-unfold:hover {
+  background: var(--overlay);
+}
+
+.patrol-unfold .patrol-count {
+  font-size: var(--fs-lg);
+}

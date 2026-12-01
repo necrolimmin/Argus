@@ -89,6 +89,8 @@ const ru = {
     patrolPlay: "Продолжить",
     patrolPrev: "Предыдущая",
     patrolNext: "Следующая",
+    patrolHide: "Свернуть панель",
+    patrolShow: "Развернуть панель",
     patrolEvery: "Смена каждые",
     patrolSeconds: "{{n}} с",
     lead: "Выберите подразделение и отметьте камеры: они появятся на стене.",

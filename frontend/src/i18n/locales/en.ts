@@ -91,6 +91,8 @@ const en: Locale = {
     patrolPlay: "Resume",
     patrolPrev: "Previous",
     patrolNext: "Next",
+    patrolHide: "Fold the bar",
+    patrolShow: "Unfold the bar",
     patrolEvery: "Switch every",
     patrolSeconds: "{{n}} s",
     lead: "Pick a unit and tick cameras to put them on the wall.",

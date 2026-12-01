@@ -91,6 +91,8 @@ const uzLatn: Locale = {
     patrolPlay: "Davom etish",
     patrolPrev: "Oldingi",
     patrolNext: "Keyingi",
+    patrolHide: "Panelni yigʻish",
+    patrolShow: "Panelni ochish",
     patrolEvery: "Almashish har",
     patrolSeconds: "{{n}} s",
     lead: "Boʻlinmani tanlang va kameralarni belgilang: ular devorda paydo boʻladi.",
