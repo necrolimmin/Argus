@@ -38,6 +38,7 @@ from app.models import Camera, CameraVendor, CloudAccount, Device, StreamQuality
 from app.security import decrypt_secret, encrypt_secret
 from app.services import cloud_api
 from app.services.cloud_api import CloudError, Session
+from app.services.outages import track
 from app.services.streams import has_video, live_streams, stream_name
 
 log = logging.getLogger(__name__)
@@ -202,6 +203,7 @@ async def _refresh_devices(session_db, acc: CloudAccount, devs: list[Device]) ->
         listed = {c["channel"] for c in info["channels"]}
         for cam in dev.cameras:
             cam.missing = cam.channel not in listed
+    await track(session_db, [d for d in devs if d.cloud_account_id == acc.id], now)
 
 
 async def sync_once() -> None:

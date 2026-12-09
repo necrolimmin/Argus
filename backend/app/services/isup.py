@@ -31,6 +31,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Camera, CameraVendor, Device, DeviceKind, StreamQuality
 from app.security import decrypt_secret
+from app.services.outages import track
 from app.services.streams import has_video, live_streams, safe_register, stream_name
 
 log = logging.getLogger(__name__)
@@ -177,6 +178,7 @@ async def sync_once() -> None:
                 dev.firmware = str(info.get("firmware") or dev.firmware)[:200]
                 if not dev.cameras:
                     added += await _add_cameras(dev, info)
+            await track(session, list(devices), now)
             await session.commit()
             for cam in added:
                 log.info("ISUP device connected, camera added: %s", cam.name)

@@ -319,6 +319,19 @@ class Device(Base):
     )
 
 
+class Outage(Base):
+    """A time a device could not be reached: from the last time it was seen
+    to the check that found it again (None while it lasts). Short blips that
+    the next check already sees through are not recorded."""
+
+    __tablename__ = "outages"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Camera(Base):
     """One channel of a device, as shown on the wall."""
 

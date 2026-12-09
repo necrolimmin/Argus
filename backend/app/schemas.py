@@ -195,6 +195,43 @@ class CameraOut(ORM):
     missing: bool
 
 
+# --- activity -------------------------------------------------------------
+
+
+class OutageOut(BaseModel):
+    start: datetime
+    # None while the device is still unreachable.
+    end: datetime | None
+
+
+class ActivityCamera(BaseModel):
+    id: uuid.UUID
+    name: str
+    channel: int
+    enabled: bool
+    org_unit_id: uuid.UUID
+
+
+class ActivityDevice(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: DeviceKind
+    vendor: CameraVendor
+    org_unit_id: uuid.UUID
+    online: bool | None
+    last_seen_at: datetime | None
+    # Before this there is nothing to show.
+    created_at: datetime
+    cameras: list[ActivityCamera]
+    outages: list[OutageOut]
+
+
+class ActivityOut(BaseModel):
+    start: datetime
+    end: datetime
+    devices: list[ActivityDevice]
+
+
 # --- devices --------------------------------------------------------------
 
 URL_VENDORS = (CameraVendor.rtsp, CameraVendor.http, CameraVendor.other)

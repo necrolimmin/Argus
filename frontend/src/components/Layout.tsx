@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   Building2,
   Check,
   ChevronsUpDown,
@@ -242,7 +243,13 @@ function UserMenu() {
 // The menu in three groups, so a newcomer sees what is for watching, what
 // is for setting things up, and what is the system itself.
 const GROUPS = [
-  { label: "nav.groupWatch", tabs: [{ to: "/cameras", icon: Cctv, label: "nav.cameras", hint: "nav.hintCameras", adminOnly: false }] },
+  {
+    label: "nav.groupWatch",
+    tabs: [
+      { to: "/cameras", icon: Cctv, label: "nav.cameras", hint: "nav.hintCameras", adminOnly: false },
+      { to: "/activity", icon: Activity, label: "nav.activity", hint: "nav.hintActivity", adminOnly: false },
+    ],
+  },
   {
     label: "nav.groupManage",
     tabs: [

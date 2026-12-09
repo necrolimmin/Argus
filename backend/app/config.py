@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     media_dir: Path = Path("/data/media")
 
     retention_days: int = 15
+    # Outages are small; they are kept longer than the face pictures.
+    outage_retention_days: int = 90
     dedup_seconds: int = 60
     match_threshold: float = 0.45
     timezone: str = "Asia/Tashkent"

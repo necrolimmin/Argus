@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import CameraVendor, Device
+from app.services.outages import track
 
 
 def _endpoint(dev: Device) -> tuple[str, int]:
@@ -49,4 +50,5 @@ async def refresh_status() -> None:
             dev.online = online
             if online:
                 dev.last_seen_at = now
+        await track(session, list(devices), now)
         await session.commit()

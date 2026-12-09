@@ -1215,3 +1215,291 @@ input[type="radio"],
 .folder-fill-hint {
   margin-bottom: var(--sp-3);
 }
+
+/* ------------------------------------------------------ camera status */
+
+/* Each part of the page is its own card, one under the other: what is down
+   now, the timeline, the log. Red is only ever time without connection. */
+.activity-page .card {
+  margin-bottom: var(--sp-4);
+}
+
+.activity-page .page-head .segmented {
+  flex: none;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+
+.section-head h2,
+.down-now h2 {
+  font-size: var(--fs-md, 1rem);
+  font-weight: 600;
+}
+
+/* What is down now, oldest first: the longest wait is on top. */
+.down-now {
+  padding: var(--sp-3) var(--sp-4);
+  box-shadow: inset 3px 0 0 var(--state-offline);
+}
+
+.down-now h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  color: var(--state-offline);
+}
+
+.down-now h2 .num {
+  font-size: var(--fs-sm);
+}
+
+.down-now ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.down-now li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.down-now li:first-child {
+  border-top: 0;
+}
+
+.down-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.down-name small,
+.down-unit {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.down-unit {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.down-since {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.down-since .num {
+  color: var(--state-offline);
+  font-weight: 600;
+}
+
+/* The timeline: name, a bar for the period, the share of it connected. */
+.tl {
+  padding: 0 var(--sp-4) var(--sp-3);
+}
+
+.tl-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 240px) minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+  border-top: 1px solid var(--border);
+}
+
+.tl-axis {
+  min-height: 26px;
+  border-top: 0;
+}
+
+.tl-ticks {
+  position: relative;
+  height: 26px;
+}
+
+.tl-ticks span {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(-50%);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-uptime-head {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-align: right;
+}
+
+.tl-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.tl-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tl-name strong,
+.tl-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-name strong {
+  font-weight: 600;
+}
+
+.tl-name small {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.tl-bar {
+  position: relative;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--state-online) 30%, var(--surface-2));
+}
+
+.tl-row.unknown .tl-bar {
+  background: var(--surface-2);
+}
+
+.tl-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.tl-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+}
+
+.tl-seg.down {
+  background: var(--state-offline);
+}
+
+.tl-seg.down:hover {
+  background: color-mix(in srgb, var(--state-offline) 80%, var(--text));
+}
+
+/* Still going on: the right edge is the present. */
+.tl-seg.down.open {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--state-offline) 0 6px,
+    color-mix(in srgb, var(--state-offline) 70%, var(--bg)) 6px 12px
+  );
+}
+
+/* Before the device was added there is nothing to say. */
+.tl-seg.unknown {
+  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 4px, var(--surface-2) 4px 8px);
+}
+
+.tl-uptime {
+  text-align: right;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.tl-uptime.low {
+  color: var(--state-offline);
+  font-weight: 600;
+}
+
+.tl-tip {
+  position: fixed;
+  z-index: 50;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+
+.journal-sub {
+  display: block;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.journal-empty {
+  padding: 0 var(--sp-4) var(--sp-4);
+}
+
+@media (max-width: 860px) {
+  .tl-row {
+    grid-template-columns: minmax(0, 1fr) 56px;
+    grid-template-areas: "label uptime" "bar bar";
+    padding: var(--sp-2) 0;
+  }
+
+  .tl-label {
+    grid-area: label;
+  }
+
+  .tl-bar,
+  .tl-ticks {
+    grid-area: bar;
+  }
+
+  .tl-uptime,
+  .tl-uptime-head {
+    grid-area: uptime;
+  }
+
+  .tl-axis > span:first-child {
+    display: none;
+  }
+
+  .down-now li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .down-unit {
+    display: none;
+  }
+}

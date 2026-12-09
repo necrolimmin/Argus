@@ -35,6 +35,32 @@ export interface User {
   folder_ids: string[];
 }
 
+/** A time a device could not be reached; no end while it lasts. */
+export interface Outage {
+  start: string;
+  end: string | null;
+}
+
+/** A device with the cameras the user may see, and its outages in the period. */
+export interface ActivityDevice {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  vendor: Vendor;
+  org_unit_id: string;
+  online: boolean | null;
+  last_seen_at: string | null;
+  created_at: string;
+  cameras: { id: string; name: string; channel: number; enabled: boolean; org_unit_id: string }[];
+  outages: Outage[];
+}
+
+export interface Activity {
+  start: string;
+  end: string;
+  devices: ActivityDevice[];
+}
+
 /** A folder of cameras inside one unit; folders nest. */
 export interface Folder {
   id: string;

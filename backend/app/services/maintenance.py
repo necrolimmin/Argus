@@ -10,6 +10,7 @@ from app.db import SessionLocal
 from app.models import FaceEvent, User, UserRole
 from app.security import hash_password
 from app.services import cloud, isup
+from app.services import outages
 from app.services.device_status import refresh_status
 from app.services.media import media_root
 from app.services.streams import go2rtc
@@ -39,6 +40,7 @@ async def purge_old_events() -> None:
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     async with SessionLocal() as session:
         await session.execute(delete(FaceEvent).where(FaceEvent.occurred_at < cutoff))
+        await outages.purge(session, get_settings().outage_retention_days)
         await session.commit()
     # Event files sit in per-day folders, so whole days go at once.
     oldest_kept = (cutoff - timedelta(days=1)).date()

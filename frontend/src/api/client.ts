@@ -1,4 +1,5 @@
 import type {
+  Activity,
   ApiKey,
   ApiKeyCreated,
   ExtCamera,
@@ -199,6 +200,8 @@ export const api = {
     request<OrgUnit>("/api/org-units", json("POST", { name, parent_id })),
   renameUnit: (id: string, name: string) => request<OrgUnit>(`/api/org-units/${id}`, json("PATCH", { name })),
   deleteUnit: (id: string) => request<void>(`/api/org-units/${id}`, { method: "DELETE" }),
+
+  activity: (hours: number) => request<Activity>(`/api/activity?hours=${hours}`),
 
   folders: () => request<Folder[]>("/api/folders"),
   createFolder: (body: { org_unit_id: string; parent_id: string | null; name: string }) =>
