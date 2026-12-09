@@ -29,7 +29,7 @@ def _jpeg(image: np.ndarray, quality: int = 85) -> bytes:
     return buf.tobytes()
 
 
-# Unknown-face screenshots are stored for 60 days; a 4K frame would be
+# Unknown-face screenshots are stored for 15 days; a 4K frame would be
 # ~1 MB each, so they are scaled down to this width first.
 SCREENSHOT_MAX_WIDTH = 1280
 

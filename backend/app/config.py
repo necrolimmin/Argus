@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     media_dir: Path = Path("/data/media")
 
-    retention_days: int = 60
+    retention_days: int = 15
     dedup_seconds: int = 60
     match_threshold: float = 0.45
     timezone: str = "Asia/Tashkent"
