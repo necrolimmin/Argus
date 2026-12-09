@@ -997,3 +997,221 @@ input[type="radio"],
 .patrol-unfold .patrol-count {
   font-size: var(--fs-lg);
 }
+
+/* ------------------------------------------------------- camera folders */
+
+/* The camera list as it is filed: folders and units fold, their tick puts
+   every camera inside on the wall. A thin line on the left shows what
+   belongs to which group. */
+.camera-tree {
+  border-radius: var(--r-sm);
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--sp-1) 0 2px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+
+.tree-row:hover {
+  background: var(--surface-2);
+}
+
+.tree-row input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--text);
+}
+
+.tree-check-gap {
+  flex: none;
+  width: 16px;
+}
+
+.tree-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.tree-toggle svg {
+  transition: transform 0.15s ease;
+}
+
+.tree-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.tree-toggle:hover {
+  color: var(--text);
+}
+
+.tree-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tree-row.unit .tree-name {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.tree-icon {
+  flex: none;
+  color: var(--text-3);
+}
+
+.tree-icon.folder {
+  color: var(--iris-text);
+}
+
+.tree-count {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* A folder's menu and a unit's "new folder" stay out of the way until the row is pointed at. */
+.tree-row {
+  position: relative;
+}
+
+/* Laid over the count on the right, so a hidden menu takes no room from the name. */
+.tree-actions,
+.tree-add {
+  position: absolute;
+  /* No transform here: it would become the frame of the menu, which is placed against the screen. */
+  top: 0;
+  bottom: 0;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  opacity: 0;
+}
+
+.tree-actions .row-actions-inline {
+  display: none;
+}
+
+.tree-actions .row-actions-more {
+  display: inline-grid;
+}
+
+.tree-row:hover .tree-actions,
+.tree-row:hover .tree-add,
+.tree-actions:focus-within,
+.tree-actions:has([aria-expanded="true"]),
+.tree-add:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tree-actions,
+  .tree-add {
+    opacity: 1;
+  }
+}
+
+.tree-children {
+  margin-left: 11px;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}
+
+.tree-empty {
+  margin: 0 0 4px;
+  padding: 2px var(--sp-2);
+  line-height: 1.35;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* Where a dragged camera will land. */
+.tree-row.drop,
+.camera-tree.drop {
+  background: color-mix(in srgb, var(--iris-2) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--iris-1) 60%, transparent);
+}
+
+.tree-row.drop .tree-name {
+  color: var(--iris-text);
+}
+
+/* Devices page: the folder under a camera's unit. */
+.cell-folder {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-folder svg {
+  flex: none;
+  color: var(--iris-text);
+}
+
+.cell-folder span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Access pickers: where a camera sits now, or that a folder already opens it. */
+.access-elsewhere {
+  margin-left: auto;
+  padding-left: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.access-cam.via {
+  cursor: default;
+}
+
+.folder-access .access-list {
+  max-height: 220px;
+}
+
+@media (hover: none) {
+  /* The menu is always shown on a touch screen; it takes the count's place. */
+  .tree-row:has(.tree-actions, .tree-add) .tree-count {
+    visibility: hidden;
+  }
+}
+
+.folder-fill-hint {
+  margin-bottom: var(--sp-3);
+}

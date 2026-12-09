@@ -4,10 +4,11 @@ import { type FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../../api/client";
-import { keys, useUnits } from "../../api/queries";
+import { keys, useFolders, useUnits } from "../../api/queries";
 import type { Connection, ProbeResult, Vendor } from "../../api/types";
 import { CredentialPicker, type CredentialValue } from "../../components/CredentialPicker";
 import { Modal } from "../../components/Modal";
+import { FolderSelect } from "../../components/FolderSelect";
 import { UnitSelect } from "../../components/UnitSelect";
 import { codeText, errorText } from "../../lib/errors";
 import { useUi } from "../../lib/store";
@@ -32,6 +33,7 @@ export function AddDeviceModal({ defaultUnitId, preset, onClose }: Props) {
   const qc = useQueryClient();
   const notify = useUi((s) => s.notify);
   const { data: units = [] } = useUnits();
+  const { data: folders = [] } = useFolders();
 
   const [vendor, setVendor] = useState<Vendor>(preset?.vendor ?? "hikvision");
   const [host, setHost] = useState(preset?.host ?? "");
@@ -45,6 +47,7 @@ export function AddDeviceModal({ defaultUnitId, preset, onClose }: Props) {
   const [result, setResult] = useState<ProbeResult | null>(null);
   const [name, setName] = useState("");
   const [unitId, setUnitId] = useState(defaultUnitId ?? "");
+  const [folderId, setFolderId] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<number, ChannelPick>>({});
   const [error, setError] = useState("");
 
@@ -104,6 +107,7 @@ export function AddDeviceModal({ defaultUnitId, preset, onClose }: Props) {
         name: name.trim(),
         kind: result!.kind,
         org_unit_id: unitId,
+        folder_id: folderId,
         model: result!.model,
         serial: result!.serial,
         mac: result!.mac,
@@ -121,6 +125,7 @@ export function AddDeviceModal({ defaultUnitId, preset, onClose }: Props) {
       qc.invalidateQueries({ queryKey: keys.devices });
       qc.invalidateQueries({ queryKey: keys.allCameras });
       qc.invalidateQueries({ queryKey: keys.units });
+      qc.invalidateQueries({ queryKey: keys.folders });
       notify(t("devices.added", { count: dev.cameras.length }));
       onClose();
     },
@@ -270,8 +275,22 @@ export function AddDeviceModal({ defaultUnitId, preset, onClose }: Props) {
             </label>
             <label className="field">
               <span>{t("devices.deviceUnit")}</span>
-              <UnitSelect units={units} value={unitId} onChange={setUnitId} required />
+              <UnitSelect
+                units={units}
+                value={unitId}
+                onChange={(v) => {
+                  setUnitId(v);
+                  setFolderId(null);
+                }}
+                required
+              />
             </label>
+            {folders.some((f) => f.org_unit_id === unitId) && (
+              <label className="field">
+                <span>{t("folders.folder")}</span>
+                <FolderSelect folders={folders} unitId={unitId} value={folderId} onChange={setFolderId} />
+              </label>
+            )}
 
             {multi && (
               <div className="form-section">

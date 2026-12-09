@@ -4,6 +4,7 @@ import { api } from "./client";
 
 export const keys = {
   units: ["units"] as const,
+  folders: ["folders"] as const,
   // "all" and per-unit lists must not share a cache entry.
   cameras: (unitId: string | null) => (unitId ? (["cameras", "unit", unitId] as const) : (["cameras", "all"] as const)),
   allCameras: ["cameras"] as const,
@@ -16,6 +17,10 @@ export const keys = {
 
 export function useUnits() {
   return useQuery({ queryKey: keys.units, queryFn: api.units, staleTime: 30_000 });
+}
+
+export function useFolders(enabled = true) {
+  return useQuery({ queryKey: keys.folders, queryFn: api.folders, enabled, staleTime: 30_000 });
 }
 
 export function useCameras(unitId: string | null, enabled = true) {

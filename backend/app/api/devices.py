@@ -37,6 +37,7 @@ from app.schemas import (
 from app.security import decrypt_secret, encrypt_secret
 from app.services import cloud, isup
 from app.services.cloud_api import CloudError
+from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
 from app.services.probe import ProbeChannel, ProbeResult, ProbeTarget, probe
 from app.services.streams import credentials, safe_register, safe_unregister
@@ -141,7 +142,18 @@ def _camera(dev: Device, ch: ChannelIn) -> Camera:
         rtsp_main=ch.rtsp_main,
         rtsp_sub=ch.rtsp_sub,
         org_unit_id=ch.org_unit_id or dev.org_unit_id,
+        folder_id=ch.folder_id,
     )
+
+
+async def _check_folders(session, channels: list[ChannelIn], unit_id: uuid.UUID, default_folder=None) -> None:
+    """Gives channels of the device's own unit the default folder, and checks every folder's unit."""
+    for ch in channels:
+        unit = ch.org_unit_id or unit_id
+        if ch.folder_id is None and default_folder is not None and unit == unit_id:
+            ch.folder_id = default_folder
+        if ch.folder_id is not None:
+            await folder_of_unit(session, ch.folder_id, unit)
 
 
 async def _register_all(dev: Device) -> None:
@@ -182,6 +194,7 @@ async def create_device(body: DeviceCreate, user: AdminUser, session: Session):
     for ch in body.channels:
         if ch.org_unit_id:
             await get_unit_in_scope(session, user, ch.org_unit_id)
+    await _check_folders(session, body.channels, body.org_unit_id, body.folder_id)
     if body.credential_id:
         await _resolve_credentials(session, body.credential_id, "", "")
     if len({c.channel for c in body.channels}) != len(body.channels):
@@ -626,6 +639,7 @@ async def add_channels(device_id: uuid.UUID, body: ChannelsIn, user: AdminUser, 
             continue
         if ch.org_unit_id:
             await get_unit_in_scope(session, user, ch.org_unit_id)
+        await _check_folders(session, [ch], dev.org_unit_id)
         dev.cameras.append(_camera(dev, ch))
         taken.add(ch.channel)
     if len(dev.cameras) > 1:

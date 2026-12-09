@@ -1,19 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Footprints, Pencil, ScanFace, Search } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, FolderPlus, Footprints, Pencil, ScanFace, Search } from "lucide-react";
 import { type CSSProperties, type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
-import { keys, useCameras, useUnits } from "../api/queries";
-import type { Camera } from "../api/types";
+import { keys, useCameras, useFolders, useUnits } from "../api/queries";
+import type { Camera, Folder } from "../api/types";
 import { GroupCheck } from "../components/CameraAccess";
+import { CameraTree } from "../components/CameraTree";
+import { DeleteFolder, FolderCamerasModal, FolderModal } from "../components/FolderModals";
 import { CameraTile, ChannelTag, FullscreenCamera } from "../components/CameraTile";
 import { DirectionBadge } from "../components/DirectionBadge";
 import { EventsDock } from "../components/EventsDock";
 import { Logo } from "../components/Layout";
 import { Patrol } from "../components/Patrol";
 import { UnitPicker } from "../components/UnitPicker";
-import { isAdmin, isViewer, type Layout, useAuth, useWall } from "../lib/store";
+import { codeText, errorText } from "../lib/errors";
+import { isAdmin, isViewer, type Layout, useAuth, useUi, useWall } from "../lib/store";
 import { unitPath } from "../lib/tree";
 import { CameraModal } from "./CameraModal";
 import { AUTO_MAX, bento, bentoCells, bestFit, compact, place, swap } from "../lib/wall";
@@ -59,6 +62,28 @@ export function CamerasPage() {
   // A viewer has no units: their list is the cameras given to them.
   const viewer = isViewer(user);
   const [patrolFrom, setPatrolFrom] = useState<number | null>(null);
+  const { data: folders = [] } = useFolders();
+  const [folderDialog, setFolderDialog] = useState<
+    | { kind: "new"; unitId: string; parentId: string | null }
+    | { kind: "edit" | "fill" | "delete"; folder: Folder }
+    | null
+  >(null);
+  const qc = useQueryClient();
+  const notify = useUi((s) => s.notify);
+  const moveCamera = async (cam: Camera, folder: Folder | null, unitId: string | null) => {
+    if ((folder ? folder.org_unit_id : unitId) !== cam.org_unit_id) {
+      notify(codeText(t, "folder_other_unit"), "error");
+      return;
+    }
+    try {
+      await api.moveToFolder([cam.id], folder?.id ?? null);
+      notify(folder ? t("folders.moved", { name: folder.name }) : t("folders.movedOut"));
+    } catch (e) {
+      notify(errorText(t, e), "error");
+    }
+    qc.invalidateQueries({ queryKey: keys.allCameras });
+    qc.invalidateQueries({ queryKey: keys.folders });
+  };
   // Device names and addresses tell cameras with the same name apart. The
   // device list is an administrator's; operators see unit and channel.
   const devices = useQuery({ queryKey: keys.devices, queryFn: api.devices, enabled: admin });
@@ -170,6 +195,62 @@ export function CamerasPage() {
     },
   });
 
+  const renderCamera = (c: Camera) => {
+    const dev = deviceById.get(c.device_id);
+    return (
+      <label
+        key={c.id}
+        className={`cam-item${wall.cameraIds.includes(c.id) ? " on" : ""}`}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(CAMERA, c.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={wall.cameraIds.includes(c.id)}
+          onChange={() => wall.toggleCamera(c.id)}
+        />
+        <span className="cam-item-text">
+          <span className="cam-item-line">
+            {recorders.has(c.device_id) && <ChannelTag channel={c.channel} />}
+            <span className="cam-item-name">{c.name}</span>
+          </span>
+          {dev ? (
+            <span className="cam-item-unit num">
+              {dev.name} · {dev.host}
+            </span>
+          ) : viewer ? null : (
+            <span className="cam-item-unit">
+              {unitNames.get(c.org_unit_id)} · {t("cameras.channelNo", { n: c.channel })}
+            </span>
+          )}
+        </span>
+        {c.face_recognition &&
+          (c.direction === "none" ? (
+            <ScanFace size={15} className="muted" aria-label={t("cameras.face")} />
+          ) : (
+            <DirectionBadge direction={c.direction} iconOnly />
+          ))}
+        {admin && (
+          <button
+            type="button"
+            className="icon-btn sm cam-item-edit"
+            onClick={(e) => {
+              e.preventDefault();
+              setEditing(c);
+            }}
+            aria-label={t("common.edit")}
+            title={t("common.edit")}
+          >
+            <Pencil size={14} />
+          </button>
+        )}
+      </label>
+    );
+  };
+
   const scope = wall.unitId ? unitPath(units, wall.unitId) : "";
   const cellStyle = (i: number): CSSProperties | undefined =>
     featured && i === 0 ? { gridColumn: `span ${grid.feature.cols}`, gridRow: `span ${grid.feature.rows}` } : undefined;
@@ -202,6 +283,17 @@ export function CamerasPage() {
             )}
             <h2>{viewer ? t("cameras.mine") : t("cameras.list")}</h2>
             <span className="spacer" />
+            {admin && wall.unitId && (
+              <button
+                type="button"
+                className="icon-btn sm"
+                onClick={() => setFolderDialog({ kind: "new", unitId: wall.unitId!, parentId: null })}
+                title={`${t("folders.new")}. ${t("folders.dropHint")}`}
+                aria-label={t("folders.new")}
+              >
+                <FolderPlus size={15} />
+              </button>
+            )}
             {listed.length > 0 && (
               <span className="aside-count num">
                 {listedOn}/{listed.length}
@@ -231,61 +323,26 @@ export function CamerasPage() {
                     {t("cameras.noCameras")} {t("cameras.addCamerasHint")}
                   </p>
                 )}
-                {listed.map((c) => {
-                  const dev = deviceById.get(c.device_id);
-                  return (
-                    <label
-                      key={c.id}
-                      className={`cam-item${wall.cameraIds.includes(c.id) ? " on" : ""}`}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData(CAMERA, c.id);
-                        e.dataTransfer.effectAllowed = "move";
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={wall.cameraIds.includes(c.id)}
-                        onChange={() => wall.toggleCamera(c.id)}
-                      />
-                      <span className="cam-item-text">
-                        <span className="cam-item-line">
-                          {recorders.has(c.device_id) && <ChannelTag channel={c.channel} />}
-                          <span className="cam-item-name">{c.name}</span>
-                        </span>
-                        {dev ? (
-                          <span className="cam-item-unit num">
-                            {dev.name} · {dev.host}
-                          </span>
-                        ) : viewer ? null : (
-                          <span className="cam-item-unit">
-                            {unitNames.get(c.org_unit_id)} · {t("cameras.channelNo", { n: c.channel })}
-                          </span>
-                        )}
-                      </span>
-                      {c.face_recognition &&
-                        (c.direction === "none" ? (
-                          <ScanFace size={15} className="muted" aria-label={t("cameras.face")} />
-                        ) : (
-                          <DirectionBadge direction={c.direction} iconOnly />
-                        ))}
-                      {admin && (
-                        <button
-                          type="button"
-                          className="icon-btn sm cam-item-edit"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setEditing(c);
-                          }}
-                          aria-label={t("common.edit")}
-                          title={t("common.edit")}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      )}
-                    </label>
-                  );
-                })}
+                {query.trim() === "" ? (
+                  <CameraTree
+                    cameras={listed}
+                    units={units}
+                    rootUnitId={viewer ? null : wall.unitId}
+                    folders={folders}
+                    admin={admin}
+                    isOn={(id) => wall.cameraIds.includes(id)}
+                    setOn={(ids, on) => (on ? wall.addCameras(ids) : wall.removeCameras(ids))}
+                    renderCamera={renderCamera}
+                    dragType={CAMERA}
+                    onNewFolder={(unitId, parentId) => setFolderDialog({ kind: "new", unitId, parentId })}
+                    onEditFolder={(folder) => setFolderDialog({ kind: "edit", folder })}
+                    onFillFolder={(folder) => setFolderDialog({ kind: "fill", folder })}
+                    onDeleteFolder={(folder) => setFolderDialog({ kind: "delete", folder })}
+                    onMove={moveCamera}
+                  />
+                ) : (
+                  listed.map(renderCamera)
+                )}
               </div>
             </>
           )}
@@ -410,6 +467,14 @@ export function CamerasPage() {
         <FullscreenCamera camera={fullscreen} channelTag={recorders.has(fullscreen.device_id)} onClose={() => setFullscreen(null)} />
       )}
       {editing && <CameraModal camera={editing} onClose={() => setEditing(null)} />}
+      {folderDialog?.kind === "new" && (
+        <FolderModal unitId={folderDialog.unitId} parentId={folderDialog.parentId} onClose={() => setFolderDialog(null)} />
+      )}
+      {folderDialog?.kind === "edit" && (
+        <FolderModal unitId={folderDialog.folder.org_unit_id} folder={folderDialog.folder} onClose={() => setFolderDialog(null)} />
+      )}
+      {folderDialog?.kind === "fill" && <FolderCamerasModal folder={folderDialog.folder} onClose={() => setFolderDialog(null)} />}
+      {folderDialog?.kind === "delete" && <DeleteFolder folder={folderDialog.folder} onClose={() => setFolderDialog(null)} />}
       {patrolFrom !== null && <Patrol cameras={selected} startAt={patrolFrom} onClose={() => setPatrolFrom(null)} />}
     </div>
   );

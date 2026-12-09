@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 
 import { api } from "../api/client";
-import { keys, useUnits } from "../api/queries";
+import { keys, useFolders, useUnits } from "../api/queries";
 import type { Role, User } from "../api/types";
-import { CameraAccess } from "../components/CameraAccess";
+import { CameraAccess, FolderAccess, useFolderCameras } from "../components/CameraAccess";
 import { Confirm, Modal } from "../components/Modal";
 import { RowActions } from "../components/RowActions";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
@@ -144,7 +144,14 @@ export function UsersPage() {
                     <td title={u.full_name}>{u.full_name}</td>
                     <td>{t(`users.roles.${u.role}`)}</td>
                     <td className="muted" title={u.org_unit_id ? unitPath(units, u.org_unit_id) : undefined}>
-                      {u.role === "viewer" ? t("users.camerasCount", { count: u.camera_ids.length }) : unitName(u.org_unit_id)}
+                      {u.role === "viewer"
+                        ? [
+                            t("users.camerasCount", { count: u.camera_ids.length }),
+                            u.folder_ids.length ? t("users.foldersPicked", { count: u.folder_ids.length }) : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : unitName(u.org_unit_id)}
                     </td>
                     <td>
                       <span className={`status${u.is_active ? "" : " off"}`}>
@@ -202,6 +209,9 @@ function UserModal({ user, onClose }: { user?: User; onClose: () => void }) {
   const [unitId, setUnitId] = useState(user?.org_unit_id ?? "");
   const [active, setActive] = useState(user?.is_active ?? true);
   const [cameraIds, setCameraIds] = useState<string[]>(user?.camera_ids ?? []);
+  const [folderIds, setFolderIds] = useState<string[]>(user?.folder_ids ?? []);
+  const { data: folders = [] } = useFolders();
+  const covered = useFolderCameras(folderIds);
   const [error, setError] = useState("");
   const hint = useMemo(() => t(`users.roleHint.${role}`), [t, role]);
 
@@ -214,7 +224,8 @@ function UserModal({ user, onClose }: { user?: User; onClose: () => void }) {
           role,
           org_unit_id,
           is_active: active,
-          camera_ids: role === "viewer" ? cameraIds : [],
+          camera_ids: role === "viewer" ? cameraIds.filter((id) => !covered.has(id)) : [],
+          folder_ids: role === "viewer" ? folderIds : [],
           ...(password ? { password } : {}),
         });
       }
@@ -224,7 +235,8 @@ function UserModal({ user, onClose }: { user?: User; onClose: () => void }) {
         password,
         role,
         org_unit_id,
-        camera_ids: role === "viewer" ? cameraIds : [],
+        camera_ids: role === "viewer" ? cameraIds.filter((id) => !covered.has(id)) : [],
+        folder_ids: role === "viewer" ? folderIds : [],
       });
     },
     onSuccess: () => {
@@ -304,10 +316,20 @@ function UserModal({ user, onClose }: { user?: User; onClose: () => void }) {
             <UnitSelect units={units} value={unitId} onChange={setUnitId} required />
           </label>
         )}
+        {role === "viewer" && folders.length > 0 && (
+          <div className="field wide">
+            <span>
+              {t("users.foldersTitle")}{" "}
+              {folderIds.length > 0 && <span className="muted num">· {t("users.foldersPicked", { count: folderIds.length })}</span>}
+            </span>
+            <FolderAccess value={folderIds} onChange={setFolderIds} />
+            <span className="hint">{t("users.foldersHint")}</span>
+          </div>
+        )}
         {role === "viewer" && (
           <div className="field wide">
             <span>{t("users.cameras")}</span>
-            <CameraAccess value={cameraIds} onChange={setCameraIds} />
+            <CameraAccess value={cameraIds} onChange={setCameraIds} covered={covered} />
           </div>
         )}
         {user && (

@@ -2,11 +2,12 @@ from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session
-from app.models import User, UserRole
+from app.models import Camera, CameraFolder, User, UserRole
 from app.security import decode_access_token
 
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -60,10 +61,24 @@ def in_scope(user: User, path: str) -> bool:
 
 
 def can_watch(user: User, camera) -> bool:
-    """Viewers watch the cameras given to them; others, the cameras of their units."""
+    """Viewers watch the cameras and folders given to them; others, the cameras of their units."""
     if user.role == UserRole.viewer:
-        return camera.id in user.camera_ids
+        if camera.id in user.camera_ids:
+            return True
+        folder = camera.folder
+        return folder is not None and any(folder.path.startswith(p) for p in user.folder_paths)
     return in_scope(user, camera.org_unit.path)
+
+
+def viewer_cameras(user: User):
+    """SQL condition on Camera for what a viewer may watch: given cameras, and
+    every camera in a given folder or below it, including ones put there later."""
+    conds = [Camera.id.in_(user.camera_ids)]
+    paths = user.folder_paths
+    if paths:
+        folders = select(CameraFolder.id).where(or_(*[CameraFolder.path.startswith(p) for p in paths]))
+        conds.append(Camera.folder_id.in_(folders))
+    return or_(*conds)
 
 
 async def require_service(x_service_token: Annotated[str | None, Header()] = None) -> None:

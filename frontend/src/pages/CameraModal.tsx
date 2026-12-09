@@ -3,8 +3,9 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
-import { keys, useUnits } from "../api/queries";
+import { keys, useFolders, useUnits } from "../api/queries";
 import type { Camera, CameraSettings, Direction, Quality, ScheduleWindow } from "../api/types";
+import { FolderSelect } from "../components/FolderSelect";
 import { Modal } from "../components/Modal";
 import { UnitSelect } from "../components/UnitSelect";
 import { errorText } from "../lib/errors";
@@ -18,9 +19,11 @@ export function CameraModal({ camera, onClose }: { camera: Camera; onClose: () =
   const qc = useQueryClient();
   const notify = useUi((s) => s.notify);
   const { data: units = [] } = useUnits();
+  const { data: folders = [] } = useFolders();
   const [form, setForm] = useState<CameraSettings>(() => ({
     name: camera.name,
     org_unit_id: camera.org_unit_id,
+    folder_id: camera.folder_id,
     face_recognition: camera.face_recognition,
     direction: camera.direction,
     schedule: camera.schedule,
@@ -44,6 +47,7 @@ export function CameraModal({ camera, onClose }: { camera: Camera; onClose: () =
       qc.invalidateQueries({ queryKey: keys.devices });
       qc.invalidateQueries({ queryKey: keys.allCameras });
       qc.invalidateQueries({ queryKey: keys.units });
+      qc.invalidateQueries({ queryKey: keys.folders });
       notify(t("devices.camera.saved"));
       onClose();
     },
@@ -77,8 +81,22 @@ export function CameraModal({ camera, onClose }: { camera: Camera; onClose: () =
         </label>
         <label className="field">
           <span>{t("devices.channelUnit")}</span>
-          <UnitSelect units={units} value={form.org_unit_id} onChange={(v) => set("org_unit_id", v)} required />
+          <UnitSelect
+            units={units}
+            value={form.org_unit_id}
+            onChange={(v) =>
+              // A folder belongs to its unit: back in the camera's own unit, its folder comes back.
+              setForm((f) => ({ ...f, org_unit_id: v, folder_id: v === camera.org_unit_id ? camera.folder_id : null }))
+            }
+            required
+          />
         </label>
+        {folders.some((f) => f.org_unit_id === form.org_unit_id) && (
+          <label className="field">
+            <span>{t("folders.folder")}</span>
+            <FolderSelect folders={folders} unitId={form.org_unit_id} value={form.folder_id} onChange={(v) => set("folder_id", v)} />
+          </label>
+        )}
 
         <div className="form-section">
           <label className="check">

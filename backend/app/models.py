@@ -85,10 +85,57 @@ class User(Base):
     camera_links: Mapped[list["UserCamera"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin"
     )
+    folder_links: Mapped[list["UserFolder"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
 
     @property
     def camera_ids(self) -> list[uuid.UUID]:
         return [link.camera_id for link in self.camera_links]
+
+    @property
+    def folder_ids(self) -> list[uuid.UUID]:
+        return [link.folder_id for link in self.folder_links]
+
+    @property
+    def folder_paths(self) -> list[str]:
+        """Paths of the folders given to a viewer: every camera at or below them is theirs."""
+        return [link.folder.path for link in self.folder_links]
+
+
+class CameraFolder(Base):
+    """A folder of cameras inside one unit; folders nest.
+
+    Only an order on the wall's list: who sees a camera is decided by its unit,
+    except that a viewer may be given a whole folder. `path` is a materialized
+    path of hex ids ("/a/b/"), as for units, so a subtree is a prefix match.
+    """
+
+    __tablename__ = "camera_folders"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    org_unit_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org_units.id", ondelete="CASCADE"), index=True
+    )
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("camera_folders.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    path: Mapped[str] = mapped_column(String(400), index=True, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserFolder(Base):
+    """A folder a viewer may watch, with whatever is put into it later."""
+
+    __tablename__ = "user_folders"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    folder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("camera_folders.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+    folder: Mapped[CameraFolder] = relationship(lazy="joined")
 
 
 class UserCamera(Base):
@@ -291,6 +338,10 @@ class Camera(Base):
     org_unit_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("org_units.id", ondelete="RESTRICT"), index=True
     )
+    # A folder of the same unit, or none.
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("camera_folders.id", ondelete="SET NULL"), index=True
+    )
     face_recognition: Mapped[bool] = mapped_column(Boolean, default=False)
     direction: Mapped[Direction] = mapped_column(_enum(Direction), default=Direction.none)
     # [{"days": [1..7], "start": "HH:MM", "end": "HH:MM"}]; empty = around the clock.
@@ -307,6 +358,7 @@ class Camera(Base):
     )
 
     org_unit: Mapped[OrgUnit] = relationship(lazy="joined")
+    folder: Mapped["CameraFolder | None"] = relationship(lazy="joined")
     device: Mapped[Device] = relationship(back_populates="cameras", lazy="joined")
 
 

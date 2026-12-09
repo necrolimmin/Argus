@@ -25,6 +25,7 @@ import type {
   EmployeeImportRow,
   EventKind,
   FaceEvent,
+  Folder,
   OrgUnit,
   Quality,
   Role,
@@ -175,6 +176,7 @@ export const api = {
     role: Role;
     org_unit_id: string | null;
     camera_ids: string[];
+    folder_ids: string[];
   }) =>
     request<User>("/api/users", json("POST", body)),
   updateUser: (
@@ -186,6 +188,7 @@ export const api = {
       org_unit_id: string | null;
       is_active: boolean;
       camera_ids: string[];
+      folder_ids: string[];
     }>,
   ) =>
     request<User>(`/api/users/${id}`, json("PATCH", body)),
@@ -196,6 +199,16 @@ export const api = {
     request<OrgUnit>("/api/org-units", json("POST", { name, parent_id })),
   renameUnit: (id: string, name: string) => request<OrgUnit>(`/api/org-units/${id}`, json("PATCH", { name })),
   deleteUnit: (id: string) => request<void>(`/api/org-units/${id}`, { method: "DELETE" }),
+
+  folders: () => request<Folder[]>("/api/folders"),
+  createFolder: (body: { org_unit_id: string; parent_id: string | null; name: string }) =>
+    request<Folder>("/api/folders", json("POST", body)),
+  updateFolder: (id: string, body: { name: string; parent_id: string | null }) =>
+    request<Folder>(`/api/folders/${id}`, json("PUT", body)),
+  deleteFolder: (id: string) => request<void>(`/api/folders/${id}`, { method: "DELETE" }),
+  /** Puts cameras into a folder of their unit, or out of any with null. */
+  moveToFolder: (camera_ids: string[], folder_id: string | null) =>
+    request<void>("/api/folders/move", json("POST", { camera_ids, folder_id })),
 
   cameras: (params: { org_unit_id?: string | null } = {}) =>
     request<Camera[]>(`/api/cameras${query(params)}`),

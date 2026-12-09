@@ -2,10 +2,10 @@ import uuid
 from collections import Counter
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.deps import AdminUser, CurrentUser, Session, scope_path
-from app.models import LEVEL_ORDER, Camera, Employee, OrgUnit, User
+from app.models import LEVEL_ORDER, Camera, CameraFolder, Employee, OrgUnit, User
 from app.schemas import OrgUnitCreate, OrgUnitOut, OrgUnitUpdate
 from app.services.org import child_path, get_unit_in_scope, path_ids
 
@@ -95,6 +95,8 @@ async def delete_unit(unit_id: uuid.UUID, user: AdminUser, session: Session):
         if used:
             raise HTTPException(status.HTTP_409_CONFLICT, code)
 
+    # Folders hold no cameras by now; they go with their units.
+    await session.execute(delete(CameraFolder).where(CameraFolder.org_unit_id.in_(subtree)))
     # Deepest first, so no parent is removed while it still has children.
     units = (await session.scalars(select(OrgUnit).where(OrgUnit.path.startswith(unit.path)))).all()
     for u in sorted(units, key=lambda u: len(u.path), reverse=True):

@@ -37,6 +37,7 @@ class UserOut(ORM):
     org_unit_id: uuid.UUID | None
     is_active: bool
     camera_ids: list[uuid.UUID] = []
+    folder_ids: list[uuid.UUID] = []
 
 
 class TokenOut(BaseModel):
@@ -57,6 +58,8 @@ class UserCreate(BaseModel):
     org_unit_id: uuid.UUID | None = None
     # For viewers: the cameras they may watch.
     camera_ids: list[uuid.UUID] = Field(default=[], max_length=1000)
+    # For viewers: whole folders, with the cameras put into them later.
+    folder_ids: list[uuid.UUID] = Field(default=[], max_length=1000)
 
     @model_validator(mode="after")
     def _operator_needs_unit(self):
@@ -72,6 +75,7 @@ class UserUpdate(BaseModel):
     org_unit_id: uuid.UUID | None = None
     is_active: bool | None = None
     camera_ids: list[uuid.UUID] | None = Field(default=None, max_length=1000)
+    folder_ids: list[uuid.UUID] | None = Field(default=None, max_length=1000)
 
 
 # --- org structure --------------------------------------------------------
@@ -94,6 +98,37 @@ class OrgUnitOut(ORM):
     # Totals for this unit and everything below it.
     camera_count: int = 0
     employee_count: int = 0
+
+
+# --- camera folders -------------------------------------------------------
+
+
+class FolderCreate(BaseModel):
+    org_unit_id: uuid.UUID
+    parent_id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=200)
+
+
+class FolderUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    # Another folder of the same unit, or None for the unit itself.
+    parent_id: uuid.UUID | None = None
+
+
+class FolderOut(ORM):
+    id: uuid.UUID
+    org_unit_id: uuid.UUID
+    parent_id: uuid.UUID | None
+    name: str
+    # Cameras right in this folder, not counting subfolders.
+    camera_count: int = 0
+
+
+class FolderMove(BaseModel):
+    """Puts cameras into a folder, or takes them out of any with None."""
+
+    camera_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+    folder_id: uuid.UUID | None = None
 
 
 # --- cameras --------------------------------------------------------------
@@ -126,6 +161,8 @@ class CameraUpdate(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     org_unit_id: uuid.UUID
+    # Left out: the folder stays (dropped if the unit changes).
+    folder_id: uuid.UUID | None = None
     face_recognition: bool = False
     direction: Direction = Direction.none
     schedule: list[ScheduleWindow] = []
@@ -149,6 +186,7 @@ class CameraOut(ORM):
     rtsp_main: str
     rtsp_sub: str
     org_unit_id: uuid.UUID
+    folder_id: uuid.UUID | None = None
     face_recognition: bool
     direction: Direction
     schedule: list[ScheduleWindow]
@@ -247,6 +285,8 @@ class ChannelIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     # Defaults to the device's unit.
     org_unit_id: uuid.UUID | None = None
+    # A folder of the channel's unit.
+    folder_id: uuid.UUID | None = None
     rtsp_main: str = Field(default="", max_length=1000)
     rtsp_sub: str = Field(default="", max_length=1000)
 
@@ -255,6 +295,8 @@ class DeviceCreate(Connection):
     name: str = Field(min_length=1, max_length=200)
     kind: DeviceKind = DeviceKind.camera
     org_unit_id: uuid.UUID
+    # For channels that stay in the device's unit and name no folder of their own.
+    folder_id: uuid.UUID | None = None
     model: str = Field(default="", max_length=200)
     serial: str = Field(default="", max_length=100)
     mac: str = Field(default="", max_length=32)

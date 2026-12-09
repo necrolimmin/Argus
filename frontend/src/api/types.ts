@@ -31,6 +31,18 @@ export interface User {
   is_active: boolean;
   /** For viewers: the cameras they may watch. */
   camera_ids: string[];
+  /** For viewers: whole folders, with the cameras put into them later. */
+  folder_ids: string[];
+}
+
+/** A folder of cameras inside one unit; folders nest. */
+export interface Folder {
+  id: string;
+  org_unit_id: string;
+  parent_id: string | null;
+  name: string;
+  /** Cameras right in this folder, not counting subfolders. */
+  camera_count: number;
 }
 
 export interface OrgUnit {
@@ -56,6 +68,7 @@ export interface Camera {
   rtsp_main: string;
   rtsp_sub: string;
   org_unit_id: string;
+  folder_id: string | null;
   face_recognition: boolean;
   direction: Direction;
   schedule: ScheduleWindow[];
@@ -206,6 +219,7 @@ export interface ChannelInput {
   channel: number;
   name: string;
   org_unit_id: string | null;
+  folder_id?: string | null;
   rtsp_main: string;
   rtsp_sub: string;
 }
@@ -214,6 +228,8 @@ export interface DeviceCreate extends Connection {
   name: string;
   kind: DeviceKind;
   org_unit_id: string;
+  /** For channels that stay in the device's unit. */
+  folder_id?: string | null;
   model: string;
   serial: string;
   mac: string;

@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Cloud,
   FileSpreadsheet,
+  Folder as FolderIcon,
   Globe,
   KeyRound,
   Pencil,
@@ -20,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 
 import { api } from "../api/client";
-import { keys, useDevices, useUnits } from "../api/queries";
+import { keys, useDevices, useFolders, useUnits } from "../api/queries";
 import type { Camera, Device, Vendor } from "../api/types";
 import { DirectionBadge } from "../components/DirectionBadge";
 import { MenuButton } from "../components/MenuButton";
@@ -31,6 +32,7 @@ import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
 import { codeText, errorText } from "../lib/errors";
 import { isAdmin, useAuth, useUi } from "../lib/store";
+import { folderPath } from "../lib/folders";
 import { buildTree, flatten, unitPath } from "../lib/tree";
 import { CameraModal } from "./CameraModal";
 import { AddDeviceModal } from "./devices/AddDeviceModal";
@@ -86,6 +88,15 @@ export function DevicesPage() {
 
   const unitOptions = useMemo(() => flatten(buildTree(units)), [units]);
   const unitNames = useMemo(() => new Map(units.map((u) => [u.id, u.name])), [units]);
+  const { data: folders = [] } = useFolders();
+  // The folder under the unit, where a camera sits on the Cameras page.
+  const folderOf = (c: Camera) =>
+    c.folder_id ? (
+      <span className="cell-folder" title={folderPath(folders, c.folder_id)}>
+        <FolderIcon size={12} aria-hidden />
+        <span>{folderPath(folders, c.folder_id)}</span>
+      </span>
+    ) : null;
 
   // A unit filter matches devices placed in it or below, or with a camera there.
   const inUnit = useMemo(() => {
@@ -434,6 +445,7 @@ export function DevicesPage() {
                         {/* The unit itself; where it sits is in the tooltip. */}
                         <td className="muted cell-unit" title={path}>
                           {unitNames.get(d.org_unit_id)}
+                          {single && folderOf(d.cameras[0])}
                         </td>
                         <td title={lastSeen(d)}>
                           <span className={`status-dot ${st}`}>
@@ -490,6 +502,7 @@ export function DevicesPage() {
                             </td>
                             <td className="muted cell-unit" title={unitPath(units, c.org_unit_id)}>
                               {unitNames.get(c.org_unit_id)}
+                              {folderOf(c)}
                             </td>
                             <td />
                             <td className="actions">

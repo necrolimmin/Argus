@@ -9,10 +9,11 @@ from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import WebSocketException
 
 from app.db import SessionLocal
-from app.deps import AdminUser, CurrentUser, Session, can_watch, scope_path, user_from_token
+from app.deps import AdminUser, CurrentUser, Session, can_watch, scope_path, user_from_token, viewer_cameras
 from app.models import Camera, CameraVendor, OrgUnit, StreamQuality, User, UserRole
 from app.schemas import CameraOut, CameraUpdate
 from app.services import cloud, isup
+from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
 from app.services.streams import (
     Go2rtcError,
@@ -78,8 +79,8 @@ async def list_cameras(
     """Cameras attached to the unit or anywhere below it."""
     query = select(Camera).join(Camera.org_unit).order_by(Camera.name)
     if user.role == UserRole.viewer:
-        # A viewer has no units: their list is exactly the cameras given to them.
-        query = query.where(Camera.id.in_(user.camera_ids))
+        # A viewer has no units: their list is the cameras and folders given to them.
+        query = query.where(viewer_cameras(user))
         org_unit_id = None
     prefix = scope_path(user) if user.role != UserRole.viewer else None
     if prefix is not None:
@@ -103,7 +104,15 @@ async def update_camera(camera_id: uuid.UUID, body: CameraUpdate, user: AdminUse
     cam = await _camera_in_scope(session, user, camera_id)
     await get_unit_in_scope(session, user, body.org_unit_id)
     streams_changed = (cam.rtsp_main, cam.rtsp_sub, cam.enabled) != (body.rtsp_main, body.rtsp_sub, body.enabled)
-    data = body.model_dump(exclude={"schedule"})
+    # A folder is kept unless one is named; it cannot follow the camera to another unit.
+    folder_id = body.folder_id if "folder_id" in body.model_fields_set else cam.folder_id
+    if folder_id is not None:
+        if "folder_id" in body.model_fields_set:
+            await folder_of_unit(session, folder_id, body.org_unit_id)
+        elif cam.org_unit_id != body.org_unit_id:
+            folder_id = None
+    data = body.model_dump(exclude={"schedule", "folder_id"})
+    cam.folder_id = folder_id
     for key, value in data.items():
         setattr(cam, key, value)
     cam.schedule = [w.model_dump() for w in body.schedule]
