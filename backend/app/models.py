@@ -387,6 +387,12 @@ class Employee(Base):
         ForeignKey("org_units.id", ondelete="RESTRICT"), index=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Working hours as "HH:MM", compared with when they came and left.
+    # None: no schedule, the report shows only what happened.
+    work_start: Mapped[str | None] = mapped_column(String(5))
+    work_end: Mapped[str | None] = mapped_column(String(5))
+    # ISO weekdays, 1 = Monday; None means Monday to Friday.
+    work_days: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -432,7 +438,10 @@ class FaceEvent(Base):
     """
 
     __tablename__ = "face_events"
-    __table_args__ = (Index("ix_face_events_camera_time", "camera_id", "occurred_at"),)
+    __table_args__ = (
+        Index("ix_face_events_camera_time", "camera_id", "occurred_at"),
+        Index("ix_face_events_employee_time", "employee_id", "occurred_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     kind: Mapped[EventKind] = mapped_column(_enum(EventKind))

@@ -1,5 +1,7 @@
 import type {
   Activity,
+  Attendance,
+  EmployeeDays,
   ApiKey,
   ApiKeyCreated,
   ExtCamera,
@@ -22,6 +24,7 @@ import type {
   ProbeResult,
   Employee,
   EmployeeInput,
+  ScheduleInput,
   EmployeeImportProgress,
   EmployeeImportRow,
   EventKind,
@@ -202,6 +205,10 @@ export const api = {
   deleteUnit: (id: string) => request<void>(`/api/org-units/${id}`, { method: "DELETE" }),
 
   activity: (hours: number) => request<Activity>(`/api/activity?hours=${hours}`),
+  attendance: (params: { date_from: string; date_to: string; org_unit_id?: string | null; q?: string }) =>
+    request<Attendance>(`/api/attendance${query(params)}`),
+  employeeDays: (id: string, params: { date_from: string; date_to: string; camera_id?: string | null }) =>
+    request<EmployeeDays>(`/api/attendance/employees/${id}${query(params)}`),
 
   folders: () => request<Folder[]>("/api/folders"),
   createFolder: (body: { org_unit_id: string; parent_id: string | null; name: string }) =>
@@ -296,6 +303,9 @@ export const api = {
   employee: (id: string) => request<Employee>(`/api/employees/${id}`),
   createEmployee: (body: EmployeeInput) => request<Employee>("/api/employees", json("POST", body)),
   updateEmployee: (id: string, body: EmployeeInput) => request<Employee>(`/api/employees/${id}`, json("PUT", body)),
+  /** One schedule for everyone the Staff page shows with these filters. */
+  setSchedule: (body: ScheduleInput & { org_unit_id?: string | null; q?: string; active?: boolean }) =>
+    request<{ updated: number }>("/api/employees/schedule", json("POST", body)),
   deleteEmployee: (id: string) => request<void>(`/api/employees/${id}`, { method: "DELETE" }),
   uploadPhoto: (id: string, file: File) => {
     const form = new FormData();

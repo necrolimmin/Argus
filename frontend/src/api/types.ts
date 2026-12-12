@@ -51,7 +51,7 @@ export interface ActivityDevice {
   online: boolean | null;
   last_seen_at: string | null;
   created_at: string;
-  cameras: { id: string; name: string; channel: number; enabled: boolean; org_unit_id: string }[];
+  cameras: { id: string; name: string; channel: number; enabled: boolean; org_unit_id: string; folder_id: string | null }[];
   outages: Outage[];
 }
 
@@ -59,6 +59,93 @@ export interface Activity {
   start: string;
   end: string;
   devices: ActivityDevice[];
+}
+
+export interface AttEmployee {
+  id: string;
+  full_name: string;
+  personnel_number: string | null;
+  position: string;
+  org_unit_id: string;
+  org_unit: string;
+  photo_url: string;
+  work_start: string | null;
+  work_end: string | null;
+  work_days: number[];
+}
+
+/** Going through a door: the first entry, going out, coming back, the last exit. */
+export interface AttPass {
+  kind: "arrive" | "out" | "back" | "leave";
+  at: string;
+  camera_id: string | null;
+  camera_name: string;
+  face_url: string;
+  /** The door before saw the same direction: a pass in between was not seen. */
+  missed: boolean;
+  away_ms: number | null;
+}
+
+/** Seen by a camera that is not a door, once or many times in a row. */
+export interface AttVisit {
+  start: string;
+  end: string;
+  camera_id: string | null;
+  camera_name: string;
+  count: number;
+  face_url: string;
+}
+
+export interface AttPlace {
+  camera_id: string | null;
+  camera_name: string;
+  count: number;
+}
+
+export interface AttSummary {
+  date: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  arrived: AttPass | null;
+  left: AttPass | null;
+  /** Known only for today, and only when the doors saw them. */
+  on_site: boolean | null;
+  present_ms: number | null;
+  away_ms: number;
+  away_count: number;
+  missed: number;
+  places: AttPlace[];
+  /** Times out; the end is null for one still going on. */
+  aways: { start: string; end: string | null }[];
+  plan_start: string | null;
+  plan_end: string | null;
+  /** Beyond the grace minutes; 0 when on time. */
+  late_ms: number;
+  early_ms: number;
+  /** Went out today and has not come back yet. */
+  out_since: string | null;
+}
+
+export interface Attendance {
+  date_from: string;
+  date_to: string;
+  today: string;
+  door_cameras: number;
+  rows: { employee: AttEmployee; day: AttSummary }[];
+  absent: AttEmployee[];
+}
+
+export interface AttDay extends AttSummary {
+  passes: AttPass[];
+  visits: AttVisit[];
+}
+
+export interface EmployeeDays {
+  employee: AttEmployee;
+  date_from: string;
+  date_to: string;
+  today: string;
+  days: AttDay[];
 }
 
 /** A folder of cameras inside one unit; folders nest. */
@@ -334,10 +421,21 @@ export interface Employee {
   phone: string;
   org_unit_id: string;
   is_active: boolean;
+  /** Working hours "HH:MM"; null when no schedule is set. */
+  work_start: string | null;
+  work_end: string | null;
+  /** ISO weekdays, 1 = Monday. */
+  work_days: number[];
   photos: Photo[];
 }
 
 export type EmployeeInput = Omit<Employee, "id" | "photos">;
+
+export interface ScheduleInput {
+  work_start: string | null;
+  work_end: string | null;
+  work_days: number[];
+}
 
 export interface FaceEvent {
   id: string;

@@ -13,3 +13,4 @@ websockets==17.3
 aiosqlite==0.20.0
 ifaddr==0.2.0
 openpyxl==3.1.5
+tzdata==2026.6

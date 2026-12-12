@@ -1,15 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, FileSpreadsheet, ImageOff, Plus, Search, UserPlus, UserRound } from "lucide-react";
+import { Building2, CalendarClock, FileSpreadsheet, ImageOff, Plus, Search, UserPlus, UserRound } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { keys, useUnits } from "../api/queries";
-import { LEVELS, type Employee, type OrgLevel } from "../api/types";
+import { LEVELS, type Employee, type OrgLevel, type ScheduleInput } from "../api/types";
+import { EmployeeDayModal } from "../components/Attendance";
 import { EmployeeModal } from "../components/EmployeeModal";
 import { MenuButton } from "../components/MenuButton";
 import { Confirm, Modal } from "../components/Modal";
 import { Thumb } from "../components/NoImage";
+import { ScheduleFields, scheduleError, scheduleText, WEEKDAYS } from "../components/ScheduleFields";
 import { StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { UnitPicker } from "../components/UnitPicker";
@@ -56,6 +58,8 @@ export function OrgPage() {
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const [importing, setImporting] = useState(false);
+  const [moves, setMoves] = useState<Employee | null>(null);
+  const [bulkSchedule, setBulkSchedule] = useState(false);
 
   const unitNames = useMemo(() => new Map(units.map((u) => [u.id, u.name])), [units]);
 
@@ -176,6 +180,12 @@ export function OrgPage() {
             }}
           />
         </div>
+        {admin && total > 0 && (
+          <button className="btn btn-sm" onClick={() => setBulkSchedule(true)} title={t("schedule.bulkHint")}>
+            <CalendarClock size={14} aria-hidden />
+            {t("schedule.bulk")}
+          </button>
+        )}
       </div>
 
       <div className="card">
@@ -230,8 +240,10 @@ export function OrgPage() {
                 <col className="col-number" />
                 <col className="col-position" />
                 <col className="col-unit" />
+                <col className="col-schedule" />
                 <col className="col-photos" />
                 <col className="col-status" />
+                <col className="col-moves" />
               </colgroup>
               <thead>
                 <tr>
@@ -239,8 +251,10 @@ export function OrgPage() {
                   <th className="num-r">{t("employee.personnelNumber")}</th>
                   <th>{t("employee.position")}</th>
                   <th>{t("employee.unit")}</th>
+                  <th>{t("schedule.column")}</th>
                   <th>{t("org.photosCol")}</th>
                   <th>{t("org.status")}</th>
+                  <th aria-label={t("attendance.movements")} />
                 </tr>
               </thead>
               <tbody>
@@ -265,6 +279,9 @@ export function OrgPage() {
                     <td className="muted" title={unitPath(units, e.org_unit_id)}>
                       {unitNames.get(e.org_unit_id)}
                     </td>
+                    <td className={`num${e.work_start ? "" : " muted"}`} title={scheduleText(t, e)}>
+                      {scheduleText(t, e) || "—"}
+                    </td>
                     <td>
                       {/* Without a photo the person cannot be recognised: say so in the row. */}
                       {e.photos.length ? (
@@ -280,6 +297,19 @@ export function OrgPage() {
                       <span className={`status${e.is_active ? "" : " off"}`}>
                         {e.is_active ? t("common.active") : t("common.inactive")}
                       </span>
+                    </td>
+                    <td className="cell-moves">
+                      <button
+                        className="icon-btn"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          setMoves(e);
+                        }}
+                        aria-label={`${t("attendance.movements")}: ${e.full_name}`}
+                        title={t("attendance.movements")}
+                      >
+                        <CalendarClock size={16} />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -311,6 +341,14 @@ export function OrgPage() {
         />
       )}
       {importing && <EmployeeImportModal onClose={() => setImporting(false)} />}
+      {moves && <EmployeeDayModal employee={moves} onClose={() => setMoves(null)} />}
+      {bulkSchedule && (
+        <ScheduleBulkModal
+          count={total}
+          filter={{ org_unit_id: unitId, q: query, active }}
+          onClose={() => setBulkSchedule(false)}
+        />
+      )}
       {editing && (
         <EmployeeModal
           employee={editing === "new" ? undefined : editing}
@@ -403,6 +441,61 @@ function UnitDialogView({ dialog, onClose, onCreated, onDeleted }: UnitDialogPro
         {error && (
           <p className="form-error" role="alert">
             {error}
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+interface BulkProps {
+  count: number;
+  filter: { org_unit_id: string | null; q: string; active: boolean | undefined };
+  onClose: () => void;
+}
+
+/** One schedule for everyone in the list as it is filtered now. */
+function ScheduleBulkModal({ count, filter, onClose }: BulkProps) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const notify = useUi((s) => s.notify);
+  const [value, setValue] = useState<ScheduleInput>({ work_start: "09:00", work_end: "18:00", work_days: WEEKDAYS });
+  const save = useMutation({
+    mutationFn: () => api.setSchedule({ ...value, ...filter }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: keys.employees });
+      qc.invalidateQueries({ queryKey: ["attendance"] });
+      notify(t("schedule.bulkDone", { n: r.updated }));
+      onClose();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!scheduleError(value)) save.mutate();
+  };
+
+  return (
+    <Modal
+      title={t("schedule.bulkTitle")}
+      onClose={onClose}
+      narrow
+      footer={
+        <>
+          <button className="btn btn-ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn btn-primary" type="submit" form="schedule-form" disabled={save.isPending || !!scheduleError(value)}>
+            {t("schedule.bulkApply", { n: count })}
+          </button>
+        </>
+      }
+    >
+      <form id="schedule-form" className="schedule-bulk" onSubmit={submit}>
+        <p className="notice">{t("schedule.bulkScope", { n: count })}</p>
+        <ScheduleFields value={value} onChange={setValue} />
+        {save.error && (
+          <p className="form-error" role="alert">
+            {errorText(t, save.error)}
           </p>
         )}
       </form>

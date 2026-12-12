@@ -37,7 +37,13 @@ class Settings(BaseSettings):
 
     media_dir: Path = Path("/data/media")
 
+    # Face pictures and unknown faces.
     retention_days: int = 15
+    # Who was seen where and when, without the picture: the attendance
+    # report needs months, and a row is a few hundred bytes.
+    attendance_retention_days: int = 180
+    # Coming this much after the start of the working day is not yet late.
+    attendance_grace_minutes: int = 5
     # Outages are small; they are kept longer than the face pictures.
     outage_retention_days: int = 90
     dedup_seconds: int = 60

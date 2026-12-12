@@ -10,6 +10,7 @@ import { errorText } from "../lib/errors";
 import { useUi } from "../lib/store";
 import { Modal } from "./Modal";
 import { Thumb } from "./NoImage";
+import { ScheduleFields, scheduleError, WEEKDAYS } from "./ScheduleFields";
 import { UnitSelect } from "./UnitSelect";
 
 const MAX_PHOTOS = 5;
@@ -36,6 +37,9 @@ export function EmployeeModal({ employee: initial, fromEvent, defaultUnitId, onS
     phone: initial?.phone ?? "",
     org_unit_id: initial?.org_unit_id ?? defaultUnitId ?? "",
     is_active: initial?.is_active ?? true,
+    work_start: initial?.work_start ?? null,
+    work_end: initial?.work_end ?? null,
+    work_days: initial?.work_days ?? WEEKDAYS,
   }));
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -92,6 +96,7 @@ export function EmployeeModal({ employee: initial, fromEvent, defaultUnitId, onS
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (scheduleError(form)) return;
     save.mutate();
   };
 
@@ -137,6 +142,16 @@ export function EmployeeModal({ employee: initial, fromEvent, defaultUnitId, onS
           <input type="checkbox" checked={form.is_active} onChange={(e) => set("is_active", e.target.checked)} />
           <span>{t("employee.active")}</span>
         </label>
+
+        <div className="form-section">
+          <div>
+            <strong>{t("schedule.title")}</strong>
+          </div>
+          <ScheduleFields
+            value={form}
+            onChange={(v) => setForm((f) => ({ ...f, work_start: v.work_start, work_end: v.work_end, work_days: v.work_days }))}
+          />
+        </div>
 
         <div className="form-section">
           <div>

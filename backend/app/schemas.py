@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -210,6 +210,7 @@ class ActivityCamera(BaseModel):
     channel: int
     enabled: bool
     org_unit_id: uuid.UUID
+    folder_id: uuid.UUID | None = None
 
 
 class ActivityDevice(BaseModel):
@@ -547,7 +548,44 @@ class ImportIn(BaseModel):
 # --- employees ------------------------------------------------------------
 
 
-class EmployeeBase(BaseModel):
+WEEKDAYS = [1, 2, 3, 4, 5]
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class WorkSchedule(BaseModel):
+    """When someone is expected: from `work_start` to `work_end` on `work_days`."""
+
+    work_start: str | None = None
+    work_end: str | None = None
+    work_days: list[int] = Field(default_factory=lambda: list(WEEKDAYS))
+
+    @field_validator("work_start", "work_end")
+    @classmethod
+    def _hhmm(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not _HHMM.match(v):
+            raise ValueError("bad_time")
+        return v
+
+    @field_validator("work_days")
+    @classmethod
+    def _days(cls, v: list[int]) -> list[int]:
+        if any(d < 1 or d > 7 for d in v):
+            raise ValueError("bad_weekday")
+        return sorted(set(v))
+
+    @model_validator(mode="after")
+    def _both_or_none(self):
+        if (self.work_start is None) != (self.work_end is None):
+            raise ValueError("schedule_incomplete")
+        if self.work_start is not None and self.work_end <= self.work_start:
+            raise ValueError("schedule_end_before_start")
+        return self
+
+
+class EmployeeBase(WorkSchedule):
     full_name: str = Field(min_length=1, max_length=200)
     personnel_number: str | None = Field(default=None, max_length=50)
     position: str = Field(default="", max_length=200)
@@ -560,6 +598,18 @@ class EmployeeBase(BaseModel):
     def _blank_is_none(cls, v: str | None) -> str | None:
         v = (v or "").strip()
         return v or None
+
+
+class ScheduleBulk(WorkSchedule):
+    """One schedule for everyone the Staff page shows with these filters."""
+
+    org_unit_id: uuid.UUID | None = None
+    q: str = ""
+    active: bool | None = None
+
+
+class ScheduleBulkOut(BaseModel):
+    updated: int
 
 
 class EmployeeCreate(EmployeeBase):
@@ -583,6 +633,9 @@ class EmployeeOut(ORM):
     phone: str
     org_unit_id: uuid.UUID
     is_active: bool
+    work_start: str | None = None
+    work_end: str | None = None
+    work_days: list[int] = Field(default_factory=lambda: list(WEEKDAYS))
     photos: list[PhotoOut] = []
 
 
@@ -656,3 +709,111 @@ class ExtLink(BaseModel):
     token: str
     embed_path: str
     expires_at: datetime
+
+
+# --- attendance -----------------------------------------------------------
+
+
+class AttEmployee(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    personnel_number: str | None
+    position: str
+    org_unit_id: uuid.UUID
+    org_unit: str
+    photo_url: str
+    work_start: str | None
+    work_end: str | None
+    work_days: list[int]
+
+
+class AttPass(BaseModel):
+    """Going through a door: arrive, out, back or leave."""
+
+    # out: went out and came back, or has not come back yet (today).
+    kind: Literal["arrive", "out", "back", "leave"]
+    at: datetime
+    camera_id: uuid.UUID | None
+    camera_name: str
+    face_url: str
+    # The door before it saw the same direction: a pass in between was missed.
+    missed: bool
+    away_ms: int | None
+
+
+class AttVisit(BaseModel):
+    """Seen by a camera that is not a door."""
+
+    start: datetime
+    end: datetime
+    camera_id: uuid.UUID | None
+    camera_name: str
+    count: int
+    face_url: str
+
+
+class AttPlace(BaseModel):
+    camera_id: uuid.UUID | None
+    camera_name: str
+    count: int
+
+
+class AttSpan(BaseModel):
+    start: datetime
+    # None: went out today and has not come back yet.
+    end: datetime | None
+
+
+class AttSummary(BaseModel):
+    date: date
+    first_seen: datetime | None
+    last_seen: datetime | None
+    arrived: AttPass | None
+    left: AttPass | None
+    # Known only for today, and only when the doors saw them.
+    on_site: bool | None
+    present_ms: int | None
+    away_ms: int
+    away_count: int
+    missed: int
+    places: list[AttPlace]
+    # Times out, with the one still going on last.
+    aways: list[AttSpan]
+    # From the schedule, when the day is a working day.
+    plan_start: datetime | None
+    plan_end: datetime | None
+    # Beyond the grace minutes only; 0 when on time.
+    late_ms: int
+    early_ms: int
+    # Went out and not back yet, today, before the end of the working day.
+    out_since: datetime | None
+
+
+class AttRow(BaseModel):
+    employee: AttEmployee
+    day: AttSummary
+
+
+class AttendanceOut(BaseModel):
+    date_from: date
+    date_to: date
+    today: date
+    # Cameras marked entry or exit that the user can see; without them
+    # only the first and last sighting of a day are known.
+    door_cameras: int
+    rows: list[AttRow]
+    # Active employees no camera saw in the whole period.
+    absent: list[AttEmployee]
+
+
+class AttDay(AttSummary):
+    passes: list[AttPass]
+    visits: list[AttVisit]
+
+
+class EmployeeDaysOut(BaseModel):
+    employee: AttEmployee
+    date_from: date
+    date_to: date
+    today: date
+    days: list[AttDay]

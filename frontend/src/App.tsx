@@ -6,6 +6,7 @@ import { Layout } from "./components/Layout";
 import { isViewer, useAuth, useWall } from "./lib/store";
 import { ApiPage } from "./pages/ApiPage";
 import { ActivityPage } from "./pages/ActivityPage";
+import { AttendancePage } from "./pages/AttendancePage";
 import { CamerasPage } from "./pages/CamerasPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { EmbedPage } from "./pages/EmbedPage";
@@ -63,6 +64,7 @@ function Site() {
       <Route element={<Layout />}>
         <Route path="/cameras" element={<CamerasPage />} />
         <Route path="/activity" element={<ActivityPage />} />
+        <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/org" element={<OrgPage />} />
         <Route path="/integrations" element={<ApiPage />} />

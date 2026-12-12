@@ -63,7 +63,10 @@ async def activity(user: CurrentUser, session: Session, hours: int = 24):
                 last_seen_at=aware(dev.last_seen_at) if dev.last_seen_at else None,
                 created_at=aware(dev.created_at),
                 cameras=[
-                    ActivityCamera(id=c.id, name=c.name, channel=c.channel, enabled=c.enabled, org_unit_id=c.org_unit_id)
+                    ActivityCamera(
+                        id=c.id, name=c.name, channel=c.channel, enabled=c.enabled,
+                        org_unit_id=c.org_unit_id, folder_id=c.folder_id,
+                    )
                     for c in sorted(cams, key=lambda c: c.channel)
                 ],
                 outages=by_device.get(dev.id, []),

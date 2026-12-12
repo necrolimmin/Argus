@@ -1,12 +1,21 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.deps import AdminUser, CurrentUser, Session, in_scope, scope_path
 from app.models import MAX_PHOTOS, Employee, EmployeePhoto, OrgUnit
-from app.schemas import EmployeeCreate, EmployeeOut, EmployeePage, EmployeeUpdate, PhotoOut
+from app.schemas import (
+    WEEKDAYS,
+    EmployeeCreate,
+    EmployeeOut,
+    EmployeePage,
+    EmployeeUpdate,
+    PhotoOut,
+    ScheduleBulk,
+    ScheduleBulkOut,
+)
 from app.security import media_url
 from app.services import media
 from app.services.org import get_unit_in_scope
@@ -26,6 +35,9 @@ def _out(emp: Employee) -> EmployeeOut:
         phone=emp.phone,
         org_unit_id=emp.org_unit_id,
         is_active=emp.is_active,
+        work_start=emp.work_start,
+        work_end=emp.work_end,
+        work_days=emp.work_days or list(WEEKDAYS),
         photos=[PhotoOut(id=p.id, url=media_url(p.image_path)) for p in emp.photos],
     )
 
@@ -45,16 +57,8 @@ async def _commit_unique(session) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, "personnel_number_taken") from exc
 
 
-@router.get("", response_model=EmployeePage)
-async def list_employees(
-    user: CurrentUser,
-    session: Session,
-    org_unit_id: uuid.UUID | None = None,
-    q: str = "",
-    active: bool | None = None,
-    offset: int = 0,
-    limit: int = 50,
-):
+async def _filtered(session, user, org_unit_id: uuid.UUID | None, q: str, active: bool | None):
+    """Employees as the Staff page filters them, within the user's scope."""
     query = select(Employee).join(Employee.org_unit)
     prefix = scope_path(user)
     if prefix is not None:
@@ -73,12 +77,39 @@ async def list_employees(
         )
     if active is not None:
         query = query.where(Employee.is_active == active)
+    return query
 
+
+@router.get("", response_model=EmployeePage)
+async def list_employees(
+    user: CurrentUser,
+    session: Session,
+    org_unit_id: uuid.UUID | None = None,
+    q: str = "",
+    active: bool | None = None,
+    offset: int = 0,
+    limit: int = 50,
+):
+    query = await _filtered(session, user, org_unit_id, q, active)
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     rows = await session.scalars(
         query.order_by(Employee.full_name).offset(max(offset, 0)).limit(min(max(limit, 1), 200))
     )
     return EmployeePage(items=[_out(e) for e in rows.unique().all()], total=total or 0)
+
+
+@router.post("/schedule", response_model=ScheduleBulkOut)
+async def set_schedule(body: ScheduleBulk, user: AdminUser, session: Session):
+    """Gives everyone matching the Staff page filters the same working hours."""
+    ids = (await _filtered(session, user, body.org_unit_id, body.q, body.active)).with_only_columns(Employee.id)
+    result = await session.execute(
+        update(Employee)
+        .where(Employee.id.in_(ids))
+        .values(work_start=body.work_start, work_end=body.work_end, work_days=body.work_days)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+    return ScheduleBulkOut(updated=result.rowcount or 0)
 
 
 @router.get("/{employee_id}", response_model=EmployeeOut)

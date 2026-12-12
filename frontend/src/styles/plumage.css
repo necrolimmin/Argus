@@ -1358,6 +1358,8 @@ input[type="radio"],
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
+  /* Units and folders step in by their depth. */
+  padding-inline-start: calc(var(--depth, 0) * 18px);
 }
 
 .tl-name {
@@ -1456,6 +1458,49 @@ input[type="radio"],
   pointer-events: none;
 }
 
+/* A unit or folder: when anything in it was down, and how many are up now. */
+.tl-head {
+  min-height: 38px;
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+
+.tl-head .tl-label {
+  gap: 6px;
+}
+
+.tl-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tl-head .tl-bar {
+  height: 10px;
+}
+
+.tl-seg.down.partial {
+  background: color-mix(in srgb, var(--state-offline) 55%, transparent);
+}
+
+.tl-seg.down.partial.open {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--state-offline) 55%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.tl-head .tl-uptime {
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-head .tree-toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .journal-sub {
   display: block;
   max-width: 360px;
@@ -1479,6 +1524,7 @@ input[type="radio"],
 
   .tl-label {
     grid-area: label;
+    padding-inline-start: calc(var(--depth, 0) * 10px);
   }
 
   .tl-bar,
@@ -1502,4 +1548,533 @@ input[type="radio"],
   .down-unit {
     display: none;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Attendance: who came, went out, came back and left.
+   --------------------------------------------------------------------------- */
+
+.att-range {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-3);
+}
+
+.att-range .input {
+  width: auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.att-notice {
+  margin-bottom: var(--sp-3);
+}
+
+.att-table td {
+  vertical-align: middle;
+}
+
+.att-table tbody tr {
+  cursor: pointer;
+}
+
+.att-person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.att-person small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+
+.att-time {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 180px;
+  line-height: 1.25;
+}
+
+.att-time strong {
+  font-weight: 600;
+}
+
+.att-time small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* Not a door: only when a camera first or last saw them. */
+.att-time.approx strong {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.att-onsite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.att-onsite::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-online);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-online) 25%, transparent);
+}
+
+.att-away-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.att-away-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.att-warn {
+  display: inline-flex;
+  margin-inline-start: 6px;
+  vertical-align: -2px;
+  color: color-mix(in srgb, var(--state-offline) 75%, var(--text));
+}
+
+.att-places {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+
+.att-place {
+  overflow: hidden;
+  max-width: 140px;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--iris-2) 14%, var(--surface-2));
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.att-table tr.att-absent td {
+  color: var(--text-3);
+}
+
+.att-table tr.att-absent .person-name {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.att-table tr.att-absent .avatar {
+  opacity: 0.6;
+}
+
+.staff-table .col-moves {
+  width: 52px;
+}
+
+.staff-table td.cell-moves {
+  overflow: visible;
+  padding-block: 0;
+  text-align: end;
+}
+
+/* One employee's day. */
+.att-modal {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.att-who {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: calc(-1 * var(--sp-2));
+}
+
+.att-who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.att-who small {
+  font-size: var(--fs-xs);
+}
+
+.att-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.att-controls .select {
+  max-width: 260px;
+}
+
+.att-day {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.att-day + .att-day {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+
+.att-day-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.att-day-title::first-letter {
+  text-transform: uppercase;
+}
+
+.att-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.att-facts > div {
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.att-facts dt {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.att-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.att-bar-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.att-ticks {
+  position: relative;
+  height: 16px;
+  margin: 0 18px;
+}
+
+.att-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.att-bar {
+  position: relative;
+  height: 18px;
+  margin: 0 18px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.att-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.att-present {
+  background: color-mix(in srgb, var(--state-online) 45%, var(--surface-2));
+}
+
+.att-present.approx {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--state-online) 40%, var(--surface-2)) 0 6px,
+    var(--surface-2) 6px 10px
+  );
+}
+
+/* Away: a hole in the green, not an alarm. */
+.att-away {
+  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 4px, var(--surface-1) 4px 8px);
+}
+
+.att-bar > .att-visit {
+  top: 4px;
+  bottom: 4px;
+  min-width: 4px;
+  border-radius: 2px;
+  background: var(--iris-2);
+}
+
+.att-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin: 0 18px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.att-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.att-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.att-legend i.att-visit {
+  background: var(--iris-2);
+}
+
+.att-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.att-item {
+  display: grid;
+  grid-template-columns: 104px 26px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.att-item:first-child {
+  border-top: 0;
+}
+
+.att-item time {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.att-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.att-item.pass-arrive .att-icon,
+.att-item.pass-back .att-icon {
+  background: color-mix(in srgb, var(--state-online) 22%, var(--surface-2));
+  color: var(--text);
+}
+
+.att-item.visit .att-icon {
+  background: color-mix(in srgb, var(--iris-2) 22%, var(--surface-2));
+  color: var(--iris-text);
+}
+
+.att-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.att-what strong {
+  font-weight: 600;
+}
+
+.att-what em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.att-what small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.att-what small.att-missed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: color-mix(in srgb, var(--state-offline) 75%, var(--text));
+}
+
+.att-face {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+
+@media (max-width: 720px) {
+
+  .att-item {
+    grid-template-columns: 76px 26px minmax(0, 1fr) 32px;
+    gap: var(--sp-2);
+  }
+
+  .att-range .input {
+    width: 132px;
+  }
+}
+
+/* Late or early by the schedule: the one thing on the row worth a colour. */
+.att-dev {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--state-offline) 16%, transparent);
+  color: color-mix(in srgb, var(--state-offline) 80%, var(--text));
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.att-out-now strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.att-outs {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.att-outs li.open {
+  font-weight: 600;
+}
+
+.att-outs li.open::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--iris-2);
+  vertical-align: 1px;
+}
+
+.att-outs-total {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.att-table td {
+  vertical-align: top;
+}
+
+.att-bar > .att-away.open {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--iris-2) 35%, var(--surface-2)) 0 4px, var(--surface-1) 4px 8px);
+}
+
+.att-facts .att-plan {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.staff-table .col-schedule {
+  width: 120px;
+}
+
+/* Working hours: two times and the days of the week. */
+.schedule-fields {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.schedule-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 160px));
+  gap: var(--sp-3);
+}
+
+.weekday-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.weekday {
+  min-width: 40px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.weekday:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.weekday[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--grad-iris);
+  color: var(--iris-ink);
+  font-weight: 600;
+}
+
+.schedule-hint {
+  margin: 0;
+}
+
+.schedule-bulk {
+  display: grid;
+  gap: var(--sp-4);
 }

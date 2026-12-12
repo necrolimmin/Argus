@@ -1,14 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity as ActivityIcon, Download, Search, WifiOff } from "lucide-react";
-import { type MouseEvent, useMemo, useState } from "react";
+import {
+  Activity as ActivityIcon,
+  Building2,
+  ChevronRight,
+  Download,
+  FolderClosed,
+  FolderOpen,
+  Search,
+  WifiOff,
+} from "lucide-react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
-import { useUnits } from "../api/queries";
-import type { ActivityDevice } from "../api/types";
+import { useFolders, useUnits } from "../api/queries";
+import type { ActivityDevice, OrgUnit } from "../api/types";
 import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
+import { type FolderNode, folderTree } from "../lib/folders";
 import { ancestry, buildTree, flatten, unitPath } from "../lib/tree";
 
 const PERIODS = [
@@ -40,7 +50,36 @@ interface Row {
   offlineSince: number | null;
 }
 
+/** One camera on the timeline: it shares its device's outages. */
+interface CamEntry {
+  cam: ActivityDevice["cameras"][number];
+  row: Row;
+}
+
 const ms = (iso: string) => new Date(iso).getTime();
+const CLOSED_KEY = "argus.activityClosed";
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+function loadClosed(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Joins overlapping outages of several devices into stretches when something was down. */
+function merge(spans: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const sp of [...spans].sort((a, b) => a.from - b.from)) {
+    const last = out[out.length - 1];
+    if (last && sp.from <= last.to) {
+      last.to = Math.max(last.to, sp.to);
+      last.open = last.open || sp.open;
+    } else out.push({ ...sp });
+  }
+  return out;
+}
 
 export function ActivityPage() {
   const { t } = useTranslation();
@@ -51,6 +90,16 @@ export function ActivityPage() {
   const [shown, setShown] = useState(JOURNAL_PAGE);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const { data: units = [] } = useUnits();
+  const { data: folders = [] } = useFolders();
+  const [closed, setClosed] = useState(loadClosed);
+  const toggleOpen = (key: string) =>
+    setClosed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
   const unitOptions = useMemo(() => flatten(buildTree(units)), [units]);
   const unitNames = useMemo(() => new Map(units.map((u) => [u.id, u.name])), [units]);
   const data = useQuery({
@@ -117,7 +166,9 @@ export function ActivityPage() {
     const q = query.trim().toLowerCase();
     return rows.filter(
       (r) =>
-        (!unitId || ancestry(units, r.unitId).includes(unitId)) &&
+        // A recorder counts when any of its channels is in the unit.
+        (!unitId ||
+          [r.unitId, ...r.dev.cameras.map((c) => c.org_unit_id)].some((u) => ancestry(units, u).includes(unitId))) &&
         (!q || `${r.title} ${r.sub}`.toLowerCase().includes(q)),
     );
   }, [rows, unitId, units, query]);
@@ -136,11 +187,71 @@ export function ActivityPage() {
     { key: "dropped", label: t("activity.statDropped"), count: cameras(groups.dropped), title: t("activity.statDroppedHint") },
   ];
 
-  // Offline first, then the ones that were down longest.
-  const listed = [...groups[filter]].sort(
-    (a, b) =>
-      Number(b.state === "offline") - Number(a.state === "offline") || b.downMs - a.downMs || a.title.localeCompare(b.title),
+  // The timeline lists cameras, filed as on the Cameras page: unit, its
+  // folders, the cameras in no folder, then the units below.
+  const q = query.trim().toLowerCase();
+  const entries = useMemo<CamEntry[]>(
+    () =>
+      groups[filter].flatMap((row) =>
+        row.dev.cameras
+          .filter(
+            (cam) =>
+              (!unitId || ancestry(units, cam.org_unit_id).includes(unitId)) &&
+              (!q || `${cam.name} ${row.dev.name}`.toLowerCase().includes(q)),
+          )
+          .map((cam) => ({ cam, row })),
+      ),
+    [scoped, filter, unitId, units, q],
   );
+
+  const tree = useMemo(() => {
+    const folderIds = new Set(folders.map((f) => f.id));
+    const inFolder = new Map<string, CamEntry[]>();
+    const loose = new Map<string, CamEntry[]>();
+    for (const e of entries) {
+      const f = e.cam.folder_id;
+      if (f && folderIds.has(f)) inFolder.set(f, [...(inFolder.get(f) ?? []), e]);
+      else loose.set(e.cam.org_unit_id, [...(loose.get(e.cam.org_unit_id) ?? []), e]);
+    }
+    // Offline first, then the ones that were down longest.
+    const order = (a: CamEntry, b: CamEntry) =>
+      Number(b.row.state === "offline") - Number(a.row.state === "offline") ||
+      b.row.downMs - a.row.downMs ||
+      a.cam.name.localeCompare(b.cam.name, undefined, { numeric: true });
+    inFolder.forEach((l) => l.sort(order));
+    loose.forEach((l) => l.sort(order));
+    const byUnit = new Map<string, typeof folders>();
+    for (const f of folders) byUnit.set(f.org_unit_id, [...(byUnit.get(f.org_unit_id) ?? []), f]);
+    const roots = new Map<string, FolderNode[]>();
+    byUnit.forEach((list, id) => roots.set(id, folderTree(list)));
+    const known = new Set(units.map((u) => u.id));
+    const children = new Map<string, OrgUnit[]>();
+    const topUnits: OrgUnit[] = [];
+    for (const u of units) {
+      if (u.parent_id && known.has(u.parent_id)) children.set(u.parent_id, [...(children.get(u.parent_id) ?? []), u]);
+      else topUnits.push(u);
+    }
+    children.forEach((l) => l.sort(byName));
+    topUnits.sort(byName);
+    // Every camera of a folder or unit with everything below it.
+    const deep = new Map<string, CamEntry[]>();
+    const folderDeep = (n: FolderNode): CamEntry[] => {
+      const all = [...(inFolder.get(n.id) ?? []), ...n.children.flatMap(folderDeep)];
+      deep.set(`f:${n.id}`, all);
+      return all;
+    };
+    const unitDeep = (u: OrgUnit): CamEntry[] => {
+      const all = [
+        ...(roots.get(u.id) ?? []).flatMap(folderDeep),
+        ...(loose.get(u.id) ?? []),
+        ...(children.get(u.id) ?? []).flatMap(unitDeep),
+      ];
+      deep.set(`u:${u.id}`, all);
+      return all;
+    };
+    topUnits.forEach(unitDeep);
+    return { inFolder, loose, roots, children, topUnits, deep };
+  }, [entries, folders, units]);
   const downNow = groups.offline.slice().sort((a, b) => (a.offlineSince ?? 0) - (b.offlineSince ?? 0));
 
   const journal = useMemo(
@@ -148,7 +259,6 @@ export function ActivityPage() {
       groups[filter]
         .flatMap((r) => r.dev.outages.map((o) => ({ row: r, start: ms(o.start), end: o.end ? ms(o.end) : null })))
         .sort((a, b) => b.start - a.start),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [scoped, filter],
   );
 
@@ -177,6 +287,119 @@ export function ActivityPage() {
   const pct = (at: number) => `${((at - start) / Math.max(1, end - start)) * 100}%`;
   const width = (from: number, to: number) => `${(Math.max(0, to - from) / Math.max(1, end - start)) * 100}%`;
   const showTip = (e: MouseEvent, text: string) => setTip({ x: e.clientX, y: e.clientY, text });
+  const spanTip = (sp: Span, key: "outageTip" | "groupTip") =>
+    t(`activity.${key}`, {
+      from: fmtTime(sp.from),
+      // The same day is not repeated after the dash.
+      to: sp.open
+        ? t("activity.now")
+        : new Date(sp.from).toDateString() === new Date(sp.to).toDateString()
+          ? new Date(sp.to).toLocaleTimeString(intlLocale(), { timeStyle: "short" })
+          : fmtTime(sp.to),
+      dur: fmtDur(sp.to - sp.from),
+    });
+
+  const bar = (spans: Span[], knownFrom: number, partial: boolean) => (
+    <div className="tl-bar">
+      {ticks.map((k) => (
+        <i key={k.at} className="tl-grid" style={{ left: pct(k.at) }} />
+      ))}
+      {knownFrom > start && (
+        <span
+          className="tl-seg unknown"
+          style={{ left: 0, width: width(start, knownFrom) }}
+          onMouseMove={(e) => showTip(e, t("activity.notAdded"))}
+        />
+      )}
+      {spans.map((sp) => (
+        <span
+          key={sp.from}
+          className={`tl-seg down${sp.open ? " open" : ""}${partial ? " partial" : ""}`}
+          style={{ left: pct(sp.from), width: width(sp.from, sp.to) }}
+          onMouseMove={(e) => showTip(e, spanTip(sp, partial ? "groupTip" : "outageTip"))}
+        />
+      ))}
+    </div>
+  );
+
+  const indent = (depth: number) => ({ "--depth": depth }) as CSSProperties;
+  const searching = q !== "";
+
+  const cameraRow = (e: CamEntry, depth: number) => (
+    <div key={e.cam.id} className={`tl-row ${e.row.state}`}>
+      <div className="tl-label" style={indent(depth)}>
+        <span className={`dot ${e.row.state}`} aria-hidden />
+        <span className="tl-name">
+          <strong title={e.cam.name}>{e.cam.name}</strong>
+          <small title={e.row.dev.name}>{e.row.dev.name}</small>
+        </span>
+      </div>
+      {bar(e.row.spans, e.row.knownFrom, false)}
+      <span className={`tl-uptime num${e.row.uptime !== null && e.row.uptime < 0.99 ? " low" : ""}`}>
+        {e.row.uptime === null ? "—" : `${(Math.floor(e.row.uptime * 1000) / 10).toLocaleString(intlLocale())}%`}
+      </span>
+    </div>
+  );
+
+  const groupRows = (key: string, icon: ReactNode, name: string, depth: number, body: () => ReactNode) => {
+    const all = tree.deep.get(key) ?? [];
+    if (all.length === 0) return null;
+    const open = searching || !closed.has(key);
+    // When anything in the group was down, from every device in it once.
+    const devices = new Map(all.map((e) => [e.row.dev.id, e.row]));
+    const spans = merge([...devices.values()].flatMap((r) => r.spans));
+    const knownFrom = Math.min(...[...devices.values()].map((r) => r.knownFrom));
+    const on = all.filter((e) => e.row.state === "online").length;
+    const off = all.filter((e) => e.row.state === "offline").length;
+    return (
+      <div key={key} className="tl-group" role="group" aria-label={name}>
+        <div className={`tl-row tl-head${off ? " has-offline" : ""}`}>
+          <div className="tl-label" style={indent(depth)}>
+            <button
+              type="button"
+              className="tree-toggle"
+              aria-expanded={open}
+              onClick={() => toggleOpen(key)}
+              aria-label={open ? t("folders.collapse") : t("folders.expand")}
+              title={open ? t("folders.collapse") : t("folders.expand")}
+              disabled={searching}
+            >
+              <ChevronRight size={14} aria-hidden />
+            </button>
+            {icon}
+            <strong className="tl-group-name" title={name} onClick={() => !searching && toggleOpen(key)}>
+              {name}
+            </strong>
+          </div>
+          {bar(spans, knownFrom, true)}
+          <span className={`tl-uptime num${off ? " low" : ""}`} title={t("activity.groupCount", { on, all: all.length })}>
+            {on}/{all.length}
+          </span>
+        </div>
+        {open && body()}
+      </div>
+    );
+  };
+
+  const folderRows = (n: FolderNode, depth: number): ReactNode => {
+    const key = `f:${n.id}`;
+    const Icon = searching || !closed.has(key) ? FolderOpen : FolderClosed;
+    return groupRows(key, <Icon size={15} className="tree-icon folder" aria-hidden />, n.name, depth, () => (
+      <>
+        {n.children.map((c) => folderRows(c, depth + 1))}
+        {(tree.inFolder.get(n.id) ?? []).map((e) => cameraRow(e, depth + 1))}
+      </>
+    ));
+  };
+
+  const unitRows = (u: OrgUnit, depth: number): ReactNode =>
+    groupRows(`u:${u.id}`, <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, () => (
+      <>
+        {(tree.roots.get(u.id) ?? []).map((n) => folderRows(n, depth + 1))}
+        {(tree.loose.get(u.id) ?? []).map((e) => cameraRow(e, depth + 1))}
+        {(tree.children.get(u.id) ?? []).map((c) => unitRows(c, depth + 1))}
+      </>
+    ));
 
   const download = () => {
     const head = [t("activity.colCamera"), t("activity.colDevice"), t("activity.colUnit"), t("activity.colFrom"), t("activity.colTo"), t("activity.colDur")];
@@ -291,7 +514,7 @@ export function ActivityPage() {
               <h2 id="timeline-title">{t("activity.timeline")}</h2>
               <span className="hint">{t("activity.timelineHint")}</span>
             </div>
-            {listed.length === 0 ? (
+            {entries.length === 0 ? (
               <EmptyState icon={Search} title={t("activity.noMatches")} />
             ) : (
               <div className="tl" onMouseLeave={() => setTip(null)}>
@@ -308,56 +531,7 @@ export function ActivityPage() {
                     {t("activity.uptime")}
                   </span>
                 </div>
-                {listed.map((r) => (
-                  <div key={r.dev.id} className={`tl-row ${r.state}`}>
-                    <div className="tl-label">
-                      <span className={`dot ${r.state}`} aria-hidden />
-                      <span className="tl-name">
-                        <strong title={r.title}>{r.title}</strong>
-                        <small title={r.sub}>
-                          {unitNames.get(r.unitId)} · {r.sub}
-                        </small>
-                      </span>
-                    </div>
-                    <div className="tl-bar">
-                      {ticks.map((k) => (
-                        <i key={k.at} className="tl-grid" style={{ left: pct(k.at) }} />
-                      ))}
-                      {r.knownFrom > start && (
-                        <span
-                          className="tl-seg unknown"
-                          style={{ left: 0, width: width(start, r.knownFrom) }}
-                          onMouseMove={(e) => showTip(e, t("activity.notAdded"))}
-                        />
-                      )}
-                      {r.spans.map((s) => (
-                        <span
-                          key={s.from}
-                          className={`tl-seg down${s.open ? " open" : ""}`}
-                          style={{ left: pct(s.from), width: width(s.from, s.to) }}
-                          onMouseMove={(e) =>
-                            showTip(
-                              e,
-                              t("activity.outageTip", {
-                                from: fmtTime(s.from),
-                                // The same day is not repeated after the dash.
-                                to: s.open
-                                  ? t("activity.now")
-                                  : new Date(s.from).toDateString() === new Date(s.to).toDateString()
-                                    ? new Date(s.to).toLocaleTimeString(intlLocale(), { timeStyle: "short" })
-                                    : fmtTime(s.to),
-                                dur: fmtDur(s.to - s.from),
-                              }),
-                            )
-                          }
-                        />
-                      ))}
-                    </div>
-                    <span className={`tl-uptime num${r.uptime !== null && r.uptime < 0.99 ? " low" : ""}`}>
-                      {r.uptime === null ? "—" : `${(Math.floor(r.uptime * 1000) / 10).toLocaleString(intlLocale())}%`}
-                    </span>
-                  </div>
-                ))}
+                {tree.topUnits.map((u) => unitRows(u, 0))}
               </div>
             )}
           </section>

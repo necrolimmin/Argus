@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Building2,
+  CalendarClock,
   Check,
   ChevronsUpDown,
   Cctv,
@@ -248,6 +249,7 @@ const GROUPS = [
     tabs: [
       { to: "/cameras", icon: Cctv, label: "nav.cameras", hint: "nav.hintCameras", adminOnly: false },
       { to: "/activity", icon: Activity, label: "nav.activity", hint: "nav.hintActivity", adminOnly: false },
+      { to: "/attendance", icon: CalendarClock, label: "nav.attendance", hint: "nav.hintAttendance", adminOnly: false },
     ],
   },
   {

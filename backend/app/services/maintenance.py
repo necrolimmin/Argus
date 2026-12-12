@@ -3,11 +3,11 @@ import logging
 import shutil
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import FaceEvent, User, UserRole
+from app.models import EventKind, FaceEvent, User, UserRole
 from app.security import hash_password
 from app.services import cloud, isup
 from app.services import outages
@@ -36,10 +36,23 @@ async def ensure_admin() -> None:
 
 
 async def purge_old_events() -> None:
-    days = get_settings().retention_days
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    s = get_settings()
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=s.retention_days)
+    # Recognized faces stay as attendance records, without their pictures.
+    keep_until = now - timedelta(days=max(s.attendance_retention_days, s.retention_days))
     async with SessionLocal() as session:
-        await session.execute(delete(FaceEvent).where(FaceEvent.occurred_at < cutoff))
+        await session.execute(
+            delete(FaceEvent).where(
+                FaceEvent.occurred_at < cutoff,
+                or_(FaceEvent.kind != EventKind.recognized, FaceEvent.occurred_at < keep_until),
+            )
+        )
+        await session.execute(
+            update(FaceEvent)
+            .where(FaceEvent.occurred_at < cutoff, FaceEvent.image_path != "")
+            .values(image_path="", face_path="", embedding=None)
+        )
         await outages.purge(session, get_settings().outage_retention_days)
         await session.commit()
     # Event files sit in per-day folders, so whole days go at once.
