@@ -777,6 +777,7 @@ const uzLatn: Locale = {
     outageTip: "Aloqa yoʻq: {{from}} – {{to}} · {{dur}}",
     groupTip: "Nimadir aloqasiz edi: {{from}} – {{to}} · {{dur}}",
     groupCount: "{{all}} tadan {{on}} tasi aloqada",
+    groupOffline: "aloqasiz: {{n}}",
     leadShort: "Kameralar bilan aloqa bormi va qachon uzilgan.",
     downAlert: "Aloqa yoʻq:",
     moreDown: "yana {{n}}",

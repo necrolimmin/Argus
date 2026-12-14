@@ -775,6 +775,7 @@ const ru = {
     outageTip: "Нет связи: {{from}} – {{to}} · {{dur}}",
     groupTip: "Что-то было без связи: {{from}} – {{to}} · {{dur}}",
     groupCount: "На связи {{on}} из {{all}}",
+    groupOffline: "нет связи: {{n}}",
     leadShort: "Была ли связь с камерами и когда она пропадала.",
     downAlert: "Нет связи:",
     moreDown: "ещё {{n}}",

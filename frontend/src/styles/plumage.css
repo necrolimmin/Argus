@@ -1241,10 +1241,10 @@ input[type="radio"],
   font-weight: 600;
 }
 
-.tl-tip {
+/* Drawn in document.body by FloatTip, which places it. */
+.float-tip {
   position: fixed;
   z-index: 50;
-  transform: translate(-50%, calc(-100% - 10px));
   padding: 6px 10px;
   border-radius: var(--r-sm);
   background: var(--surface-3);
@@ -2123,6 +2123,17 @@ input[type="radio"],
   color: var(--state-offline);
 }
 
+.grp-off {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  margin-left: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--state-offline);
+}
+
 .grp > .meter {
   margin: 4px 0 2px 28px;
 }
@@ -2223,7 +2234,7 @@ input[type="radio"],
 }
 
 /* The hover card: a few lines about one camera. */
-.tl-tip.cam-tip {
+.float-tip.cam-tip {
   display: flex;
   flex-direction: column;
   gap: 2px;

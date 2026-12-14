@@ -16,6 +16,7 @@ import { api } from "../api/client";
 import { useFolders, useUnits } from "../api/queries";
 import type { ActivityDevice, OrgUnit } from "../api/types";
 import { ActivityDash, type DashData, level, Meter, pctText, Stopwatch } from "../components/ActivityDash";
+import { FloatTip } from "../components/FloatTip";
 import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
@@ -58,8 +59,9 @@ interface CamEntry {
 }
 
 const ms = (iso: string) => new Date(iso).getTime();
-// Groups the user opened or closed by hand; the rest follow whether anything in them was down.
-const OPEN_KEY = "argus.activityOpen";
+// Groups the user opened by hand; the rest stay closed. A new key, so groups
+// that used to open by themselves start closed again.
+const OPEN_KEY = "argus.activityOpen.v2";
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
 function loadChoices(): Record<string, boolean> {
@@ -246,9 +248,7 @@ export function ActivityPage() {
     [scoped, filter],
   );
 
-  // Kept inside the window: the card is centred on the pointer and up to 340px wide.
-  const showTip = (e: MouseEvent, node: ReactNode) =>
-    setTip({ x: Math.min(Math.max(e.clientX, 180), Math.max(180, window.innerWidth - 180)), y: e.clientY, node });
+  const showTip = (e: MouseEvent, node: ReactNode) => setTip({ x: e.clientX, y: e.clientY, node });
   const indent = (depth: number) => ({ "--depth": depth }) as CSSProperties;
   const searching = q !== "";
   const outageText = (o: { start: string; end: string | null }) => {
@@ -317,15 +317,25 @@ export function ActivityPage() {
     </div>
   );
 
-  const groupRows = (key: string, icon: ReactNode, name: string, depth: number, body: (avg: number | null) => ReactNode) => {
+  // A search or a state filter shows every camera it found; otherwise groups are closed
+  // until opened, all but a lone top unit, which would leave a single line.
+  const expandAll = searching || filter !== "all";
+  const isOpen = (key: string, depth: number) =>
+    expandAll || (choices[key] ?? (depth === 0 && tree.topUnits.length === 1));
+
+  const groupRows = (
+    key: string,
+    icon: (open: boolean) => ReactNode,
+    name: string,
+    depth: number,
+    body: (avg: number | null) => ReactNode,
+  ) => {
     const all = tree.deep.get(key) ?? [];
     if (all.length === 0) return null;
     const on = all.filter((e) => e.row.state === "online").length;
     const off = all.filter((e) => e.row.state === "offline").length;
     const avg = average(all);
-    const troubled = off > 0 || all.some((e) => e.row.spans.length > 0);
-    // Open by itself only where something was down; a choice by hand wins.
-    const open = searching || (choices[key] ?? troubled);
+    const open = isOpen(key, depth);
     const toggleOpen = () => setOpen(key, !open);
     return (
       <div key={key} className={`grp${open ? " open" : ""}`} role="group" aria-label={name} style={indent(depth)}>
@@ -337,18 +347,23 @@ export function ActivityPage() {
             onClick={toggleOpen}
             aria-label={open ? t("folders.collapse") : t("folders.expand")}
             title={open ? t("folders.collapse") : t("folders.expand")}
-            disabled={searching}
+            disabled={expandAll}
           >
             <ChevronRight size={14} aria-hidden />
           </button>
-          {icon}
-          <strong className="grp-name" title={name} onClick={() => !searching && toggleOpen()}>
+          {icon(open)}
+          <strong className="grp-name" title={name} onClick={() => !expandAll && toggleOpen()}>
             {name}
           </strong>
           <span className="grp-count num" title={t("activity.groupCount", { on, all: all.length })}>
             {on}
             <small> / {all.length}</small>
           </span>
+          {off > 0 && (
+            <span className="grp-off num">
+              <span className="dot offline" aria-hidden /> {t("activity.groupOffline", { n: off })}
+            </span>
+          )}
           <span className="spacer" />
           <span className={`cam-row-pct num ${level(avg)}`}>{pctText(avg)}</span>
         </div>
@@ -360,8 +375,11 @@ export function ActivityPage() {
 
   const folderRows = (n: FolderNode, depth: number): ReactNode => {
     const key = `f:${n.id}`;
-    const Icon = searching || choices[key] !== false ? FolderOpen : FolderClosed;
-    return groupRows(key, <Icon size={15} className="tree-icon folder" aria-hidden />, n.name, depth, (avg) => (
+    const icon = (open: boolean) => {
+      const Icon = open ? FolderOpen : FolderClosed;
+      return <Icon size={15} className="tree-icon folder" aria-hidden />;
+    };
+    return groupRows(key, icon, n.name, depth, (avg) => (
       <>
         {n.children.map((c) => folderRows(c, depth + 1))}
         {(tree.inFolder.get(n.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
@@ -370,7 +388,7 @@ export function ActivityPage() {
   };
 
   const unitRows = (u: OrgUnit, depth: number): ReactNode =>
-    groupRows(`u:${u.id}`, <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, (avg) => (
+    groupRows(`u:${u.id}`, () => <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, (avg) => (
       <>
         {(tree.roots.get(u.id) ?? []).map((n) => folderRows(n, depth + 1))}
         {(tree.loose.get(u.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
@@ -608,9 +626,9 @@ export function ActivityPage() {
       )}
 
       {tip && (
-        <div className="tl-tip cam-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+        <FloatTip x={tip.x} y={tip.y} className="cam-tip">
           {tip.node}
-        </div>
+        </FloatTip>
       )}
     </div>
   );

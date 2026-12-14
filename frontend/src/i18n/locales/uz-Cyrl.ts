@@ -777,6 +777,7 @@ const uzCyrl: Locale = {
     outageTip: "Алоқа йўқ: {{from}} – {{to}} · {{dur}}",
     groupTip: "Нимадир алоқасиз эди: {{from}} – {{to}} · {{dur}}",
     groupCount: "{{all}} тадан {{on}} таси алоқада",
+    groupOffline: "алоқасиз: {{n}}",
     leadShort: "Камералар билан алоқа борми ва қачон узилган.",
     downAlert: "Алоқа йўқ:",
     moreDown: "яна {{n}}",

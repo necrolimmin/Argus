@@ -777,6 +777,7 @@ const en: Locale = {
     outageTip: "No connection: {{from}} – {{to}} · {{dur}}",
     groupTip: "Something was offline: {{from}} – {{to}} · {{dur}}",
     groupCount: "{{on}} of {{all}} online",
+    groupOffline: "{{n}} offline",
     leadShort: "Whether the cameras were reachable, and when they were not.",
     downAlert: "No connection:",
     moreDown: "{{n}} more",
