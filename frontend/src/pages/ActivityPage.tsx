@@ -317,11 +317,10 @@ export function ActivityPage() {
     </div>
   );
 
-  // A search or a state filter shows every camera it found; otherwise groups are closed
-  // until opened, all but a lone top unit, which would leave a single line.
+  // A search or a state filter shows every camera it found; otherwise every
+  // group, the top one too, stays closed until opened by hand.
   const expandAll = searching || filter !== "all";
-  const isOpen = (key: string, depth: number) =>
-    expandAll || (choices[key] ?? (depth === 0 && tree.topUnits.length === 1));
+  const isOpen = (key: string) => expandAll || (choices[key] ?? false);
 
   const groupRows = (
     key: string,
@@ -335,7 +334,7 @@ export function ActivityPage() {
     const on = all.filter((e) => e.row.state === "online").length;
     const off = all.filter((e) => e.row.state === "offline").length;
     const avg = average(all);
-    const open = isOpen(key, depth);
+    const open = isOpen(key);
     const toggleOpen = () => setOpen(key, !open);
     return (
       <div key={key} className={`grp${open ? " open" : ""}`} role="group" aria-label={name} style={indent(depth)}>
