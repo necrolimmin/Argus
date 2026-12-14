@@ -83,3 +83,27 @@ def test_operators_see_their_units_and_viewers_nothing(client, admin, tree):
     assert set(outages(client, admin)) == {"Mine", "Theirs"}
     r = client.get("/api/activity", headers=login(client, "eye", "secret1"))
     assert r.status_code == 403
+
+
+def test_previous_period_and_hours_of_the_week(client, admin, tree):
+    cam = add_camera(client, admin, tree["section"]["id"], "Gate")
+    now = datetime.now(timezone.utc)
+
+    async def seed():
+        async with SessionLocal() as session:
+            dev = await session.get(Device, uuid.UUID(cam["device_id"]))
+            dev.created_at = now - timedelta(days=10)
+            # Down for six of the 24 hours before the last day.
+            session.add(Outage(device_id=dev.id, started_at=now - timedelta(hours=36),
+                               ended_at=now - timedelta(hours=30)))
+            await session.commit()
+
+    client.portal.call(seed)
+    body = client.get("/api/activity", params={"hours": 24}, headers=admin).json()
+    assert abs(body["previous_uptime"] - 0.75) < 0.001
+    assert len(body["heat_days"]) == 7 and all(len(r) == 24 for r in body["heat"])
+    cells = [c for r in body["heat"] for c in r if c is not None]
+    # Six whole or partial hours carry the outage; the rest were fine.
+    assert 6 <= sum(1 for c in cells if c > 0) <= 7
+    assert abs(sum(cells) - 6) < 0.01
+    assert body["heat"][-1][-1] is None or body["heat"][-1][-1] == 0

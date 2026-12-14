@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { useFolders, useUnits } from "../api/queries";
 import type { ActivityDevice, OrgUnit } from "../api/types";
+import { ActivityDash, type DashData, level, Meter, pctText, Stopwatch } from "../components/ActivityDash";
 import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
@@ -71,17 +72,10 @@ function loadChoices(): Record<string, boolean> {
 
 const DOWN_SHOWN = 4;
 
-/** Joins overlapping outages of several devices into stretches when something was down. */
-function merge(spans: Span[]): Span[] {
-  const out: Span[] = [];
-  for (const sp of [...spans].sort((a, b) => a.from - b.from)) {
-    const last = out[out.length - 1];
-    if (last && sp.from <= last.to) {
-      last.to = Math.max(last.to, sp.to);
-      last.open = last.open || sp.open;
-    } else out.push({ ...sp });
-  }
-  return out;
+/** The average share connected of some cameras, those with nothing known left out. */
+function average(list: CamEntry[]): number | null {
+  const known = list.map((e) => e.row.uptime).filter((u): u is number => u !== null);
+  return known.length ? known.reduce((a, u) => a + u, 0) / known.length : null;
 }
 
 export function ActivityPage() {
@@ -91,7 +85,7 @@ export function ActivityPage() {
   const [tab, setTab] = useState<"timeline" | "journal">("timeline");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(JOURNAL_PAGE);
-  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; node: ReactNode } | null>(null);
   const { data: units = [] } = useUnits();
   const { data: folders = [] } = useFolders();
   const [choices, setChoices] = useState(loadChoices);
@@ -252,125 +246,114 @@ export function ActivityPage() {
     [scoped, filter],
   );
 
-  const ticks = useMemo(() => {
-    if (!end) return [];
-    const out: { at: number; label: string }[] = [];
-    const d = new Date(start);
-    if (hours <= 24) {
-      d.setMinutes(0, 0, 0);
-      d.setHours(Math.ceil(d.getHours() / 3) * 3);
-      for (; d.getTime() <= end; d.setHours(d.getHours() + 3))
-        if (d.getTime() >= start) out.push({ at: d.getTime(), label: d.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) });
-    } else {
-      const step = hours <= 24 * 7 ? 1 : 5;
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() + 1);
-      for (; d.getTime() <= end; d.setDate(d.getDate() + step))
-        out.push({
-          at: d.getTime(),
-          label: d.toLocaleDateString(intlLocale(), step === 1 ? { weekday: "short", day: "2-digit", month: "2-digit" } : { day: "2-digit", month: "2-digit" }),
-        });
-    }
-    return out;
-  }, [start, end, hours]);
-
-  const pct = (at: number) => `${((at - start) / Math.max(1, end - start)) * 100}%`;
-  const width = (from: number, to: number) => `${(Math.max(0, to - from) / Math.max(1, end - start)) * 100}%`;
-  const showTip = (e: MouseEvent, text: string) => setTip({ x: e.clientX, y: e.clientY, text });
-  const spanTip = (sp: Span, key: "outageTip" | "groupTip") =>
-    t(`activity.${key}`, {
-      from: fmtTime(sp.from),
-      // The same day is not repeated after the dash.
-      to: sp.open
-        ? t("activity.now")
-        : new Date(sp.from).toDateString() === new Date(sp.to).toDateString()
-          ? new Date(sp.to).toLocaleTimeString(intlLocale(), { timeStyle: "short" })
-          : fmtTime(sp.to),
-      dur: fmtDur(sp.to - sp.from),
-    });
-
-  const bar = (spans: Span[], knownFrom: number, partial: boolean) => (
-    <div className="tl-bar">
-      {ticks.map((k) => (
-        <i key={k.at} className="tl-grid" style={{ left: pct(k.at) }} />
-      ))}
-      {knownFrom > start && (
-        <span
-          className="tl-seg unknown"
-          style={{ left: 0, width: width(start, knownFrom) }}
-          onMouseMove={(e) => showTip(e, t("activity.notAdded"))}
-        />
-      )}
-      {spans.map((sp) => (
-        <span
-          key={sp.from}
-          className={`tl-seg down${sp.open ? " open" : ""}${partial ? " partial" : ""}`}
-          style={{ left: pct(sp.from), width: width(sp.from, sp.to) }}
-          onMouseMove={(e) => showTip(e, spanTip(sp, partial ? "groupTip" : "outageTip"))}
-        />
-      ))}
-    </div>
-  );
-
+  // Kept inside the window: the card is centred on the pointer and up to 340px wide.
+  const showTip = (e: MouseEvent, node: ReactNode) =>
+    setTip({ x: Math.min(Math.max(e.clientX, 180), Math.max(180, window.innerWidth - 180)), y: e.clientY, node });
   const indent = (depth: number) => ({ "--depth": depth }) as CSSProperties;
   const searching = q !== "";
+  const outageText = (o: { start: string; end: string | null }) => {
+    const a0 = ms(o.start);
+    const b0 = o.end ? ms(o.end) : Date.now();
+    const sameDay = new Date(a0).toDateString() === new Date(b0).toDateString();
+    return t("activity.tipLast", {
+      from: fmtTime(a0),
+      to: !o.end
+        ? t("activity.now")
+        : sameDay
+          ? new Date(b0).toLocaleTimeString(intlLocale(), { timeStyle: "short" })
+          : fmtTime(b0),
+      dur: fmtDur(b0 - a0),
+    });
+  };
 
-  const uptimeClass = (u: number | null) => (u === null || u >= 0.9995 ? " full" : u < 0.99 ? " low" : "");
+  // A little more on hover: where it is, how it is now, how the period went, the last outage.
+  const camTip = (e: CamEntry, avg: number | null) => {
+    const r = e.row;
+    const last = r.dev.outages[r.dev.outages.length - 1];
+    return (
+      <>
+        <strong>{e.cam.name}</strong>
+        <span className="muted">
+          {e.cam.name !== r.dev.name ? `${r.dev.name} · ` : ""}
+          {unitPath(units, e.cam.org_unit_id)}
+        </span>
+        <span className={`tip-state ${r.state}`}>
+          {r.state === "online"
+            ? t("activity.tipOnline")
+            : r.state === "offline"
+              ? r.offlineSince
+                ? t("activity.tipOffline", { time: fmtTime(r.offlineSince), dur: fmtDur(Date.now() - r.offlineSince) })
+                : t("activity.neverSeen")
+              : t("activity.dashUnknown")}
+        </span>
+        <span>
+          {t("activity.tipUptime", { pct: pctText(r.uptime) })} · {t("activity.tipDown", { dur: fmtDur(r.downMs) })} ·{" "}
+          {t("activity.tipCount", { n: r.dev.outages.length })}
+        </span>
+        {avg !== null && <span className="muted">{t("activity.tipAvg", { pct: pctText(avg) })}</span>}
+        <span className="muted">{last ? outageText(last) : t("activity.tipNoOutages")}</span>
+      </>
+    );
+  };
 
-  const cameraRow = (e: CamEntry, depth: number) => (
-    <div key={e.cam.id} className={`tl-row tl-cam ${e.row.state}`}>
-      <div className="tl-label" style={indent(depth)}>
+  const cameraRow = (e: CamEntry, depth: number, avg: number | null) => (
+    <div
+      key={e.cam.id}
+      className={`cam-row ${e.row.state}`}
+      style={indent(depth)}
+      onMouseMove={(ev) => showTip(ev, camTip(e, avg))}
+      onMouseLeave={() => setTip(null)}
+    >
+      <div className="cam-row-head">
         <span className={`dot ${e.row.state}`} aria-hidden />
-        {/* The recorder's name is in the tooltip: one line per camera. */}
-        <strong className="tl-cam-name" title={e.cam.name === e.row.dev.name ? e.cam.name : `${e.cam.name} · ${e.row.dev.name}`}>
-          {e.cam.name}
-        </strong>
+        <strong className="cam-row-name">{e.cam.name}</strong>
+        <span className={`cam-row-pct num ${level(e.row.uptime)}`}>{pctText(e.row.uptime)}</span>
+        <span className="spacer" />
+        <span title={t("activity.downTitle")}>
+          <Stopwatch ms={e.row.downMs} />
+        </span>
       </div>
-      {bar(e.row.spans, e.row.knownFrom, false)}
-      <span className={`tl-uptime num${uptimeClass(e.row.uptime)}`}>
-        {e.row.uptime === null ? "—" : `${(Math.floor(e.row.uptime * 1000) / 10).toLocaleString(intlLocale())}%`}
-      </span>
+      <Meter value={e.row.uptime} avg={avg} />
     </div>
   );
 
-  const groupRows = (key: string, icon: ReactNode, name: string, depth: number, body: () => ReactNode) => {
+  const groupRows = (key: string, icon: ReactNode, name: string, depth: number, body: (avg: number | null) => ReactNode) => {
     const all = tree.deep.get(key) ?? [];
     if (all.length === 0) return null;
-    // When anything in the group was down, from every device in it once.
-    const devices = new Map(all.map((e) => [e.row.dev.id, e.row]));
-    const spans = merge([...devices.values()].flatMap((r) => r.spans));
-    const knownFrom = Math.min(...[...devices.values()].map((r) => r.knownFrom));
     const on = all.filter((e) => e.row.state === "online").length;
     const off = all.filter((e) => e.row.state === "offline").length;
+    const avg = average(all);
+    const troubled = off > 0 || all.some((e) => e.row.spans.length > 0);
     // Open by itself only where something was down; a choice by hand wins.
-    const open = searching || (choices[key] ?? (spans.length > 0 || off > 0));
+    const open = searching || (choices[key] ?? troubled);
     const toggleOpen = () => setOpen(key, !open);
     return (
-      <div key={key} className="tl-group" role="group" aria-label={name}>
-        <div className={`tl-row tl-head${off ? " has-offline" : ""}`}>
-          <div className="tl-label" style={indent(depth)}>
-            <button
-              type="button"
-              className="tree-toggle"
-              aria-expanded={open}
-              onClick={toggleOpen}
-              aria-label={open ? t("folders.collapse") : t("folders.expand")}
-              title={open ? t("folders.collapse") : t("folders.expand")}
-              disabled={searching}
-            >
-              <ChevronRight size={14} aria-hidden />
-            </button>
-            {icon}
-            <strong className="tl-group-name" title={name} onClick={() => !searching && toggleOpen()}>
-              {name}
-            </strong>
-          </div>
-          {bar(spans, knownFrom, true)}
-          <span className={`tl-uptime num${off ? " low" : ""}`} title={t("activity.groupCount", { on, all: all.length })}>
-            {on}/{all.length}
+      <div key={key} className={`grp${open ? " open" : ""}`} role="group" aria-label={name} style={indent(depth)}>
+        <div className={`grp-head${off ? " has-offline" : ""}`}>
+          <button
+            type="button"
+            className="tree-toggle"
+            aria-expanded={open}
+            onClick={toggleOpen}
+            aria-label={open ? t("folders.collapse") : t("folders.expand")}
+            title={open ? t("folders.collapse") : t("folders.expand")}
+            disabled={searching}
+          >
+            <ChevronRight size={14} aria-hidden />
+          </button>
+          {icon}
+          <strong className="grp-name" title={name} onClick={() => !searching && toggleOpen()}>
+            {name}
+          </strong>
+          <span className="grp-count num" title={t("activity.groupCount", { on, all: all.length })}>
+            {on}
+            <small> / {all.length}</small>
           </span>
+          <span className="spacer" />
+          <span className={`cam-row-pct num ${level(avg)}`}>{pctText(avg)}</span>
         </div>
-        {open && body()}
+        <Meter value={avg} thin />
+        {open && <div className="grp-body">{body(avg)}</div>}
       </div>
     );
   };
@@ -378,22 +361,63 @@ export function ActivityPage() {
   const folderRows = (n: FolderNode, depth: number): ReactNode => {
     const key = `f:${n.id}`;
     const Icon = searching || choices[key] !== false ? FolderOpen : FolderClosed;
-    return groupRows(key, <Icon size={15} className="tree-icon folder" aria-hidden />, n.name, depth, () => (
+    return groupRows(key, <Icon size={15} className="tree-icon folder" aria-hidden />, n.name, depth, (avg) => (
       <>
         {n.children.map((c) => folderRows(c, depth + 1))}
-        {(tree.inFolder.get(n.id) ?? []).map((e) => cameraRow(e, depth + 1))}
+        {(tree.inFolder.get(n.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
       </>
     ));
   };
 
   const unitRows = (u: OrgUnit, depth: number): ReactNode =>
-    groupRows(`u:${u.id}`, <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, () => (
+    groupRows(`u:${u.id}`, <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, (avg) => (
       <>
         {(tree.roots.get(u.id) ?? []).map((n) => folderRows(n, depth + 1))}
-        {(tree.loose.get(u.id) ?? []).map((e) => cameraRow(e, depth + 1))}
+        {(tree.loose.get(u.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
         {(tree.children.get(u.id) ?? []).map((c) => unitRows(c, depth + 1))}
       </>
     ));
+
+  // The summary on the right follows the search, not the state filter: it is the whole picture.
+  const dash = useMemo<DashData>(() => {
+    const cams = scoped.flatMap((r) => r.dev.cameras.map(() => r));
+    let known = 0;
+    let down = 0;
+    for (const r of cams) {
+      known += end - r.knownFrom;
+      down += r.downMs;
+    }
+    const camEntries = scoped.flatMap((r) => r.dev.cameras.map((cam) => ({ cam, row: r })));
+    // The units worth comparing: the ones under a single company, or the companies.
+    const top = tree.topUnits.length === 1 ? (tree.children.get(tree.topUnits[0].id) ?? []) : tree.topUnits;
+    const ranked = (top.length ? top : tree.topUnits)
+      .map((u) => {
+        const deepIds = new Set<string>();
+        const walk = (x: OrgUnit) => {
+          deepIds.add(x.id);
+          (tree.children.get(x.id) ?? []).forEach(walk);
+        };
+        walk(u);
+        const list = camEntries.filter((e) => deepIds.has(e.cam.org_unit_id));
+        return { id: u.id, name: u.name, uptime: average(list), count: list.length };
+      })
+      .filter((u) => u.count > 0)
+      .sort((a, b) => (a.uptime ?? 1) - (b.uptime ?? 1))
+      .slice(0, 6);
+    return {
+      uptime: known > 0 ? Math.max(0, 1 - down / known) : null,
+      previous: searching ? null : (data.data?.previous_uptime ?? null),
+      period: PERIODS.find((p) => p.hours === hours)?.key ?? "day",
+      on: cameras(scoped.filter((r) => r.state === "online")),
+      off: cameras(scoped.filter((r) => r.state === "offline")),
+      unknown: cameras(scoped.filter((r) => r.state === "unknown")),
+      units: ranked,
+      heatDays: data.data?.heat_days ?? [],
+      heat: data.data?.heat ?? [],
+      longest: downNow.slice(0, 5).map((r) => ({ id: r.dev.id, name: r.title, sub: r.sub, since: r.offlineSince })),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoped, tree, units, data.data, hours, searching, end]);
 
   const download = () => {
     const head = [t("activity.colCamera"), t("activity.colDevice"), t("activity.colUnit"), t("activity.colFrom"), t("activity.colTo"), t("activity.colDur")];
@@ -489,6 +513,7 @@ export function ActivityPage() {
             </div>
           )}
 
+          <div className="activity-layout">
           <section className="card activity-card">
             <div className="activity-tabs">
               <div className="tabs" role="tablist" aria-label={t("activity.title")}>
@@ -520,33 +545,18 @@ export function ActivityPage() {
                 <>
                   <div className="tl-legend" aria-hidden>
                     <span>
-                      <i className="lg-online" /> {t("activity.legendOnline")}
+                      <i className="lg-on" /> {t("activity.legendOnline")}
                     </span>
                     <span>
-                      <i className="lg-down" /> {t("activity.legendDown")}
+                      <i className="lg-off" /> {t("activity.legendDown")}
                     </span>
                     <span>
-                      <i className="lg-open" /> {t("activity.legendOngoing")}
+                      <i className="lg-avg" /> {t("activity.legendAvg")}
                     </span>
-                    <span>
-                      <i className="lg-unknown" /> {t("activity.legendNotAdded")}
-                    </span>
+                    <span className="spacer" />
+                    <span>{t("activity.downTitle")}</span>
                   </div>
-                  <div className="tl" onMouseLeave={() => setTip(null)}>
-                    <div className="tl-row tl-axis" aria-hidden>
-                      <span />
-                      <div className="tl-ticks">
-                        {ticks.map((k) => (
-                          <span key={k.at} style={{ left: pct(k.at) }}>
-                            {k.label}
-                          </span>
-                        ))}
-                        <span className="tl-now">{t("activity.now")}</span>
-                      </div>
-                      <span className="tl-uptime-head" title={t("activity.uptimeTitle")}>
-                        {t("activity.uptime")}
-                      </span>
-                    </div>
+                  <div className="cam-list" onMouseLeave={() => setTip(null)}>
                     {tree.topUnits.map((u) => unitRows(u, 0))}
                   </div>
                 </>
@@ -592,12 +602,14 @@ export function ActivityPage() {
               </div>
             )}
           </section>
+          <ActivityDash data={dash} fmtDur={fmtDur} />
+          </div>
         </>
       )}
 
       {tip && (
-        <div className="tl-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
-          {tip.text}
+        <div className="tl-tip cam-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+          {tip.node}
         </div>
       )}
     </div>

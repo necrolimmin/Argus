@@ -712,7 +712,6 @@ input[type="radio"],
   }
 }
 
-
 /* --------------------------------------------------------------- sign-in */
 
 /* A wall of cameras; in front of it, the door: one pane of glass. */
@@ -1242,208 +1241,6 @@ input[type="radio"],
   font-weight: 600;
 }
 
-/* What is down now, oldest first: the longest wait is on top. */
-.down-now {
-  padding: var(--sp-3) var(--sp-4);
-  box-shadow: inset 3px 0 0 var(--state-offline);
-}
-
-.down-now h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-2);
-  color: var(--state-offline);
-}
-
-.down-now h2 .num {
-  font-size: var(--fs-sm);
-}
-
-.down-now ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.down-now li {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) 0;
-  border-top: 1px solid var(--border);
-}
-
-.down-now li:first-child {
-  border-top: 0;
-}
-
-.down-name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.down-name small,
-.down-unit {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
-.down-unit {
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-
-.down-since {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-
-.down-since .num {
-  color: var(--state-offline);
-  font-weight: 600;
-}
-
-/* The timeline: name, a bar for the period, the share of it connected. */
-.tl {
-  padding: 0 var(--sp-4) var(--sp-3);
-}
-
-.tl-row {
-  display: grid;
-  grid-template-columns: minmax(150px, 240px) minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 44px;
-  border-top: 1px solid var(--border);
-}
-
-.tl-axis {
-  min-height: 26px;
-  border-top: 0;
-}
-
-.tl-ticks {
-  position: relative;
-  height: 26px;
-}
-
-.tl-ticks span {
-  position: absolute;
-  bottom: 4px;
-  transform: translateX(-50%);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-uptime-head {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  text-align: right;
-}
-
-.tl-label {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  /* Units and folders step in by their depth. */
-  padding-inline-start: calc(var(--depth, 0) * 18px);
-}
-
-.tl-name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.tl-name strong,
-.tl-name small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tl-name strong {
-  font-weight: 600;
-}
-
-.tl-name small {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
-.tl-bar {
-  position: relative;
-  height: 16px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--state-online) 30%, var(--surface-2));
-}
-
-.tl-row.unknown .tl-bar {
-  background: var(--surface-2);
-}
-
-.tl-grid {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-}
-
-.tl-seg {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  min-width: 2px;
-}
-
-.tl-seg.down {
-  background: var(--state-offline);
-}
-
-.tl-seg.down:hover {
-  background: color-mix(in srgb, var(--state-offline) 80%, var(--text));
-}
-
-/* Still going on: the right edge is the present. */
-.tl-seg.down.open {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--state-offline) 0 6px,
-    color-mix(in srgb, var(--state-offline) 70%, var(--bg)) 6px 12px
-  );
-}
-
-/* Before the device was added there is nothing to say. */
-.tl-seg.unknown {
-  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 4px, var(--surface-2) 4px 8px);
-}
-
-.tl-uptime {
-  text-align: right;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-
-.tl-uptime.low {
-  color: var(--state-offline);
-  font-weight: 600;
-}
-
 .tl-tip {
   position: fixed;
   z-index: 50;
@@ -1458,49 +1255,6 @@ input[type="radio"],
   pointer-events: none;
 }
 
-/* A unit or folder: when anything in it was down, and how many are up now. */
-.tl-head {
-  min-height: 38px;
-  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
-}
-
-.tl-head .tl-label {
-  gap: 6px;
-}
-
-.tl-group-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tl-head .tl-bar {
-  height: 10px;
-}
-
-.tl-seg.down.partial {
-  background: color-mix(in srgb, var(--state-offline) 55%, transparent);
-}
-
-.tl-seg.down.partial.open {
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--state-offline) 55%, transparent) 0 6px,
-    transparent 6px 12px
-  );
-}
-
-.tl-head .tl-uptime {
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-head .tree-toggle:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .journal-sub {
   display: block;
   max-width: 360px;
@@ -1513,41 +1267,6 @@ input[type="radio"],
 
 .journal-empty {
   padding: 0 var(--sp-4) var(--sp-4);
-}
-
-@media (max-width: 860px) {
-  .tl-row {
-    grid-template-columns: minmax(0, 1fr) 56px;
-    grid-template-areas: "label uptime" "bar bar";
-    padding: var(--sp-2) 0;
-  }
-
-  .tl-label {
-    grid-area: label;
-    padding-inline-start: calc(var(--depth, 0) * 10px);
-  }
-
-  .tl-bar,
-  .tl-ticks {
-    grid-area: bar;
-  }
-
-  .tl-uptime,
-  .tl-uptime-head {
-    grid-area: uptime;
-  }
-
-  .tl-axis > span:first-child {
-    display: none;
-  }
-
-  .down-now li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .down-unit {
-    display: none;
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -2233,63 +1952,6 @@ input[type="radio"],
   border-radius: 2px;
 }
 
-.tl-legend .lg-online {
-  background: color-mix(in srgb, var(--state-online) 30%, var(--surface-2));
-}
-
-.tl-legend .lg-down {
-  background: var(--state-offline);
-}
-
-.tl-legend .lg-open {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--state-offline) 0 3px,
-    color-mix(in srgb, var(--state-offline) 70%, var(--bg)) 3px 6px
-  );
-}
-
-.tl-legend .lg-unknown {
-  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 3px, var(--surface-2) 3px 6px);
-}
-
-/* The hours stay in sight while the list scrolls. */
-.activity-card .tl-axis {
-  position: sticky;
-  /* Flush with the top edge, over the page's own padding. */
-  top: calc(-1 * var(--sp-4));
-  z-index: 2;
-  background: var(--surface-1);
-}
-
-.tl-ticks .tl-now {
-  left: auto;
-  right: 0;
-  transform: none;
-  color: var(--text-2);
-  font-weight: 600;
-}
-
-.tl-row.tl-cam {
-  min-height: 32px;
-}
-
-.tl-row.tl-cam .tl-bar {
-  height: 12px;
-}
-
-.tl-cam-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-.tl-uptime.full {
-  color: var(--text-3);
-}
-
 @media (max-width: 860px) {
   .activity-tabs .search {
     order: 3;
@@ -2303,5 +1965,671 @@ input[type="radio"],
   .down-alert-list {
     flex-basis: 100%;
     white-space: normal;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Camera status: small rows on the left, the summary on the right.
+   A meter is the share of the period connected: solid where it was, hatched
+   red where it was not, a dashed mark at the group's average. Amber is the
+   "worth a look" level only; gold stays the main action.
+   --------------------------------------------------------------------------- */
+
+.activity-page {
+  --lvl-warn: #f29b4b;
+}
+
+[data-theme="light"] .activity-page {
+  --lvl-warn: #b25f14;
+}
+
+.activity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: var(--sp-4);
+}
+
+.activity-layout > .card {
+  margin-bottom: 0;
+}
+
+.activity-page .good {
+  --lvl: var(--state-online);
+}
+
+.activity-page .warn {
+  --lvl: var(--lvl-warn);
+}
+
+.activity-page .bad {
+  --lvl: var(--state-offline);
+}
+
+.activity-page .none {
+  --lvl: var(--text-3);
+}
+
+/* The meter */
+.meter {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--state-offline) 70%, transparent) 0 1.5px,
+    transparent 1.5px 4px
+  );
+}
+
+.meter.empty {
+  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 1.5px, transparent 1.5px 4px);
+}
+
+.meter.thin {
+  height: 3px;
+}
+
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 1px;
+  background: var(--lvl);
+}
+
+.meter-fill.good {
+  background: color-mix(in srgb, var(--state-online) 70%, var(--surface-1));
+}
+
+.meter-avg {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1px dashed var(--text-2);
+}
+
+.stopwatch {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--state-offline);
+  font-variant-numeric: tabular-nums;
+}
+
+.stopwatch small {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.stopwatch.zero {
+  color: var(--text-3);
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* Groups: a unit or folder, its count up now, its average, and a thin meter. */
+.cam-list {
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+}
+
+.grp {
+  padding-top: var(--sp-2);
+}
+
+.cam-list > .grp + .grp {
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+
+.grp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.grp-head .tree-toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.grp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.grp-count {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.grp-count small {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.grp-head.has-offline .grp-count {
+  color: var(--state-offline);
+}
+
+.grp > .meter {
+  margin: 4px 0 2px 28px;
+}
+
+/* Cameras sit in tiles, as many across as fit; groups inside take a whole row. */
+.grp-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 var(--sp-1) 18px;
+}
+
+.grp-body > .grp {
+  grid-column: 1 / -1;
+  padding-top: 0;
+}
+
+.cam-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--surface-1);
+  transition: border-color 0.12s var(--ease-out), background-color 0.12s var(--ease-out);
+}
+
+.cam-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.cam-row.offline {
+  border-color: color-mix(in srgb, var(--state-offline) 45%, var(--border));
+}
+
+.cam-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cam-row-head .dot {
+  flex: none;
+}
+
+.cam-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.cam-row-pct {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--lvl);
+}
+
+.cam-row-pct.good {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.cam-row-head .spacer {
+  flex: 1;
+}
+
+.tl-legend .lg-on,
+.tl-legend .lg-off {
+  height: 6px;
+}
+
+.tl-legend .lg-on {
+  background: color-mix(in srgb, var(--state-online) 70%, var(--surface-1));
+}
+
+.tl-legend .lg-off {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--state-offline) 70%, transparent) 0 1.5px,
+    transparent 1.5px 4px
+  );
+}
+
+.tl-legend .lg-avg {
+  width: 0;
+  height: 12px;
+  border-left: 1px dashed var(--text-2);
+  border-radius: 0;
+}
+
+/* The hover card: a few lines about one camera. */
+.tl-tip.cam-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 340px;
+  white-space: normal;
+  line-height: var(--lh-sm);
+}
+
+.cam-tip .muted {
+  font-size: var(--fs-xs);
+}
+
+.tip-state.online {
+  color: var(--state-online);
+}
+
+.tip-state.offline {
+  color: var(--state-offline);
+}
+
+/* The summary */
+.activity-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.dash-panel {
+  position: relative;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+/* Corner marks, as on an instrument face. */
+.dash-panel::before {
+  --c: var(--text-3);
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 9px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / 1px 9px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 9px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 1px 9px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 9px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 1px 9px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 9px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 1px 9px no-repeat;
+}
+
+.dash-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--sp-3);
+  color: var(--text-3);
+}
+
+.dash-head h3 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.dash-note {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.kpi {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.kpi-value {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-value.good,
+.kpi-value.warn,
+.kpi-value.bad {
+  color: var(--lvl);
+}
+
+.kpi-delta {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 3px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.kpi-delta.up {
+  color: var(--state-online);
+}
+
+.kpi-delta.down {
+  color: var(--state-offline);
+}
+
+.kpi-delta small {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.kpi-caption {
+  margin: 6px 0 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.dash-panel > .kpi-caption:last-child {
+  margin-bottom: 0;
+}
+
+.now-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.now-figures {
+  flex: 1;
+  min-width: 0;
+}
+
+.state-pie {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+
+.state-pie .hatch {
+  stroke-width: 1.4;
+}
+
+.state-pie .hatch.online {
+  stroke: var(--state-online);
+}
+
+.state-pie .hatch.offline {
+  stroke: var(--state-offline);
+  stroke-width: 1.8;
+}
+
+.state-pie .hatch.unknown {
+  stroke: var(--text-3);
+}
+
+.pie-slice {
+  stroke-width: 1;
+}
+
+.pie-slice.online {
+  stroke: var(--state-online);
+}
+
+.pie-slice.offline {
+  stroke: var(--state-offline);
+}
+
+.pie-slice.unknown {
+  stroke: var(--text-3);
+}
+
+.pie-empty {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 3;
+}
+
+.pie-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.pie-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pie-legend i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentColor;
+}
+
+.pie-legend i.online {
+  color: var(--state-online);
+  background: repeating-linear-gradient(45deg, var(--state-online) 0 1px, transparent 1px 3px);
+}
+
+.pie-legend i.offline {
+  color: var(--state-offline);
+  background: repeating-linear-gradient(0deg, var(--state-offline) 0 1px, transparent 1px 3px);
+}
+
+.pie-legend i.unknown {
+  color: var(--text-3);
+  background: repeating-linear-gradient(90deg, var(--text-3) 0 1px, transparent 1px 3px);
+}
+
+.pie-legend .num {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.unit-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unit-rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px var(--sp-2);
+}
+
+.unit-rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+
+.unit-rank-pct {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--lvl);
+}
+
+.dots {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 3px;
+}
+
+.dots i {
+  aspect-ratio: 1;
+  max-height: 8px;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+
+.dots i.on {
+  background: var(--lvl);
+}
+
+.heat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.heat-row {
+  display: grid;
+  grid-template-columns: 24px repeat(24, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+}
+
+.heat-day {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.heat-row i,
+.heat-legend i {
+  aspect-ratio: 1;
+  border-radius: 1px;
+  background: var(--surface-2);
+}
+
+.heat i.l1,
+.heat-legend i.l1 {
+  background: color-mix(in srgb, var(--state-offline) 25%, var(--surface-2));
+}
+
+.heat i.l2,
+.heat-legend i.l2 {
+  background: color-mix(in srgb, var(--state-offline) 48%, var(--surface-2));
+}
+
+.heat i.l3,
+.heat-legend i.l3 {
+  background: color-mix(in srgb, var(--state-offline) 72%, var(--surface-2));
+}
+
+.heat i.l4,
+.heat-legend i.l4 {
+  background: var(--state-offline);
+}
+
+.heat i.future {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.heat i:not(.future):hover {
+  outline: 1px solid var(--text);
+}
+
+.heat-axis b {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: var(--sp-2);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.heat-legend i {
+  width: 10px;
+}
+
+.longest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.longest li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: 6px 0;
+  border-top: 1px dashed var(--border);
+  font-size: var(--fs-sm);
+}
+
+.longest li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.longest-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.longest-dur {
+  flex: none;
+  font-weight: 600;
+  color: var(--state-offline);
+}
+
+.longest .muted {
+  flex: none;
+  font-size: var(--fs-xs);
+}
+
+/* Narrower screens: the summary comes first, its panels side by side. */
+@media (max-width: 1200px) {
+  .activity-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity-dash {
+    order: -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .grp-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 8px;
   }
 }

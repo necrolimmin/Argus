@@ -230,6 +230,12 @@ class ActivityDevice(BaseModel):
 class ActivityOut(BaseModel):
     start: datetime
     end: datetime
+    # Share of camera time connected in the period of the same length before.
+    previous_uptime: float | None = None
+    # The last seven local days, and for each hour of them the share of
+    # camera time without connection (None: the hour has not come yet).
+    heat_days: list[date] = []
+    heat: list[list[float | None]] = []
     devices: list[ActivityDevice]
 
 

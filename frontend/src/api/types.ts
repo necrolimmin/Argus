@@ -58,6 +58,11 @@ export interface ActivityDevice {
 export interface Activity {
   start: string;
   end: string;
+  /** Share of camera time connected in the period of the same length before. */
+  previous_uptime: number | null;
+  /** The last seven days and, hour by hour, the share of camera time without connection. */
+  heat_days: string[];
+  heat: (number | null)[][];
   devices: ActivityDevice[];
 }
 
