@@ -2078,3 +2078,230 @@ input[type="radio"],
   display: grid;
   gap: var(--sp-4);
 }
+
+/* ---------------------------------------------------------------------------
+   Camera status, compact: figures in one line, what is down in one strip,
+   the timeline and the journal as two tabs of one card.
+   --------------------------------------------------------------------------- */
+
+.stat-filter.compact {
+  display: flex;
+  gap: 6px;
+  max-width: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stat-filter.compact .stat {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.stat-filter.compact .stat-count {
+  order: 2;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+
+.stat-filter.compact .stat-share {
+  display: none;
+}
+
+.down-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--state-offline) 12%, var(--surface-1));
+  box-shadow: inset 3px 0 0 var(--state-offline);
+  font-size: var(--fs-sm);
+}
+
+.down-alert > svg {
+  flex: none;
+  color: var(--state-offline);
+}
+
+.down-alert strong {
+  flex: none;
+}
+
+.down-alert-list {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.down-alert-list .num {
+  color: var(--text-2);
+}
+
+.down-alert .btn {
+  flex: none;
+}
+
+.activity-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.activity-tabs .search {
+  width: 240px;
+  margin-bottom: var(--sp-2);
+}
+
+.activity-tabs > .btn {
+  margin-bottom: var(--sp-2);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--sp-1);
+  align-self: stretch;
+}
+
+.tabs [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabs [role="tab"]:hover {
+  color: var(--text);
+}
+
+/* The open tab: the iris marks where you are. */
+.tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+}
+
+.tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--sp-2) -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--grad-iris);
+}
+
+.tab-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4) 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.tl-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-legend i {
+  display: inline-block;
+  width: 16px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.tl-legend .lg-online {
+  background: color-mix(in srgb, var(--state-online) 30%, var(--surface-2));
+}
+
+.tl-legend .lg-down {
+  background: var(--state-offline);
+}
+
+.tl-legend .lg-open {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--state-offline) 0 3px,
+    color-mix(in srgb, var(--state-offline) 70%, var(--bg)) 3px 6px
+  );
+}
+
+.tl-legend .lg-unknown {
+  background: repeating-linear-gradient(-45deg, var(--surface-3) 0 3px, var(--surface-2) 3px 6px);
+}
+
+/* The hours stay in sight while the list scrolls. */
+.activity-card .tl-axis {
+  position: sticky;
+  /* Flush with the top edge, over the page's own padding. */
+  top: calc(-1 * var(--sp-4));
+  z-index: 2;
+  background: var(--surface-1);
+}
+
+.tl-ticks .tl-now {
+  left: auto;
+  right: 0;
+  transform: none;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.tl-row.tl-cam {
+  min-height: 32px;
+}
+
+.tl-row.tl-cam .tl-bar {
+  height: 12px;
+}
+
+.tl-cam-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.tl-uptime.full {
+  color: var(--text-3);
+}
+
+@media (max-width: 860px) {
+  .activity-tabs .search {
+    order: 3;
+    width: 100%;
+  }
+
+  .down-alert {
+    flex-wrap: wrap;
+  }
+
+  .down-alert-list {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}

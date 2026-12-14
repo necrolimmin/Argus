@@ -19,7 +19,7 @@ import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
 import { type FolderNode, folderTree } from "../lib/folders";
-import { ancestry, buildTree, flatten, unitPath } from "../lib/tree";
+import { unitPath } from "../lib/tree";
 
 const PERIODS = [
   { hours: 24, key: "day" },
@@ -57,16 +57,19 @@ interface CamEntry {
 }
 
 const ms = (iso: string) => new Date(iso).getTime();
-const CLOSED_KEY = "argus.activityClosed";
+// Groups the user opened or closed by hand; the rest follow whether anything in them was down.
+const OPEN_KEY = "argus.activityOpen";
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
-function loadClosed(): Set<string> {
+function loadChoices(): Record<string, boolean> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]") as string[]);
+    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "{}") as Record<string, boolean>;
   } catch {
-    return new Set();
+    return {};
   }
 }
+
+const DOWN_SHOWN = 4;
 
 /** Joins overlapping outages of several devices into stretches when something was down. */
 function merge(spans: Span[]): Span[] {
@@ -85,22 +88,19 @@ export function ActivityPage() {
   const { t } = useTranslation();
   const [hours, setHours] = useState<number>(24);
   const [filter, setFilter] = useState<Filter>("all");
-  const [unitId, setUnitId] = useState("");
+  const [tab, setTab] = useState<"timeline" | "journal">("timeline");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(JOURNAL_PAGE);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const { data: units = [] } = useUnits();
   const { data: folders = [] } = useFolders();
-  const [closed, setClosed] = useState(loadClosed);
-  const toggleOpen = (key: string) =>
-    setClosed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      localStorage.setItem(CLOSED_KEY, JSON.stringify([...next]));
+  const [choices, setChoices] = useState(loadChoices);
+  const setOpen = (key: string, open: boolean) =>
+    setChoices((prev) => {
+      const next = { ...prev, [key]: open };
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
       return next;
     });
-  const unitOptions = useMemo(() => flatten(buildTree(units)), [units]);
   const unitNames = useMemo(() => new Map(units.map((u) => [u.id, u.name])), [units]);
   const data = useQuery({
     queryKey: ["activity", hours],
@@ -161,17 +161,11 @@ export function ActivityPage() {
     });
   }, [data.data, start, end]);
 
-  // Unit and search narrow everything below them, the figures included.
+  // The search narrows everything below it, the figures included.
   const scoped = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter(
-      (r) =>
-        // A recorder counts when any of its channels is in the unit.
-        (!unitId ||
-          [r.unitId, ...r.dev.cameras.map((c) => c.org_unit_id)].some((u) => ancestry(units, u).includes(unitId))) &&
-        (!q || `${r.title} ${r.sub}`.toLowerCase().includes(q)),
-    );
-  }, [rows, unitId, units, query]);
+    return rows.filter((r) => !q || `${r.title} ${r.sub}`.toLowerCase().includes(q));
+  }, [rows, query]);
 
   const cameras = (list: Row[]) => list.reduce((n, r) => n + r.dev.cameras.length, 0);
   const groups: Record<Filter, Row[]> = {
@@ -194,14 +188,10 @@ export function ActivityPage() {
     () =>
       groups[filter].flatMap((row) =>
         row.dev.cameras
-          .filter(
-            (cam) =>
-              (!unitId || ancestry(units, cam.org_unit_id).includes(unitId)) &&
-              (!q || `${cam.name} ${row.dev.name}`.toLowerCase().includes(q)),
-          )
+          .filter((cam) => !q || `${cam.name} ${row.dev.name}`.toLowerCase().includes(q))
           .map((cam) => ({ cam, row })),
       ),
-    [scoped, filter, unitId, units, q],
+    [scoped, filter, q],
   );
 
   const tree = useMemo(() => {
@@ -325,17 +315,19 @@ export function ActivityPage() {
   const indent = (depth: number) => ({ "--depth": depth }) as CSSProperties;
   const searching = q !== "";
 
+  const uptimeClass = (u: number | null) => (u === null || u >= 0.9995 ? " full" : u < 0.99 ? " low" : "");
+
   const cameraRow = (e: CamEntry, depth: number) => (
-    <div key={e.cam.id} className={`tl-row ${e.row.state}`}>
+    <div key={e.cam.id} className={`tl-row tl-cam ${e.row.state}`}>
       <div className="tl-label" style={indent(depth)}>
         <span className={`dot ${e.row.state}`} aria-hidden />
-        <span className="tl-name">
-          <strong title={e.cam.name}>{e.cam.name}</strong>
-          <small title={e.row.dev.name}>{e.row.dev.name}</small>
-        </span>
+        {/* The recorder's name is in the tooltip: one line per camera. */}
+        <strong className="tl-cam-name" title={e.cam.name === e.row.dev.name ? e.cam.name : `${e.cam.name} · ${e.row.dev.name}`}>
+          {e.cam.name}
+        </strong>
       </div>
       {bar(e.row.spans, e.row.knownFrom, false)}
-      <span className={`tl-uptime num${e.row.uptime !== null && e.row.uptime < 0.99 ? " low" : ""}`}>
+      <span className={`tl-uptime num${uptimeClass(e.row.uptime)}`}>
         {e.row.uptime === null ? "—" : `${(Math.floor(e.row.uptime * 1000) / 10).toLocaleString(intlLocale())}%`}
       </span>
     </div>
@@ -344,13 +336,15 @@ export function ActivityPage() {
   const groupRows = (key: string, icon: ReactNode, name: string, depth: number, body: () => ReactNode) => {
     const all = tree.deep.get(key) ?? [];
     if (all.length === 0) return null;
-    const open = searching || !closed.has(key);
     // When anything in the group was down, from every device in it once.
     const devices = new Map(all.map((e) => [e.row.dev.id, e.row]));
     const spans = merge([...devices.values()].flatMap((r) => r.spans));
     const knownFrom = Math.min(...[...devices.values()].map((r) => r.knownFrom));
     const on = all.filter((e) => e.row.state === "online").length;
     const off = all.filter((e) => e.row.state === "offline").length;
+    // Open by itself only where something was down; a choice by hand wins.
+    const open = searching || (choices[key] ?? (spans.length > 0 || off > 0));
+    const toggleOpen = () => setOpen(key, !open);
     return (
       <div key={key} className="tl-group" role="group" aria-label={name}>
         <div className={`tl-row tl-head${off ? " has-offline" : ""}`}>
@@ -359,7 +353,7 @@ export function ActivityPage() {
               type="button"
               className="tree-toggle"
               aria-expanded={open}
-              onClick={() => toggleOpen(key)}
+              onClick={toggleOpen}
               aria-label={open ? t("folders.collapse") : t("folders.expand")}
               title={open ? t("folders.collapse") : t("folders.expand")}
               disabled={searching}
@@ -367,7 +361,7 @@ export function ActivityPage() {
               <ChevronRight size={14} aria-hidden />
             </button>
             {icon}
-            <strong className="tl-group-name" title={name} onClick={() => !searching && toggleOpen(key)}>
+            <strong className="tl-group-name" title={name} onClick={() => !searching && toggleOpen()}>
               {name}
             </strong>
           </div>
@@ -383,7 +377,7 @@ export function ActivityPage() {
 
   const folderRows = (n: FolderNode, depth: number): ReactNode => {
     const key = `f:${n.id}`;
-    const Icon = searching || !closed.has(key) ? FolderOpen : FolderClosed;
+    const Icon = searching || choices[key] !== false ? FolderOpen : FolderClosed;
     return groupRows(key, <Icon size={15} className="tree-icon folder" aria-hidden />, n.name, depth, () => (
       <>
         {n.children.map((c) => folderRows(c, depth + 1))}
@@ -426,7 +420,9 @@ export function ActivityPage() {
       <div className="page-head">
         <div className="page-title">
           <h1>{t("activity.title")}</h1>
-          <p className="page-lead">{t("activity.lead")}</p>
+          <p className="page-lead" title={t("activity.lead")}>
+            {t("activity.leadShort")}
+          </p>
         </div>
         <span className="spacer" />
         <div className="segmented" role="group" aria-label={t("activity.period")}>
@@ -460,95 +456,102 @@ export function ActivityPage() {
         </div>
       ) : (
         <>
-          <StatFilter stats={stats} value={filter} onChange={setFilter} label={t("activity.statsLabel")} />
+          <StatFilter stats={stats} value={filter} onChange={setFilter} label={t("activity.statsLabel")} compact />
 
-          <div className="filters">
-            <div className="search grow-search">
-              <Search size={15} />
-              <input className="input" placeholder={t("common.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-            </div>
-            <select className="select fit narrow" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-              <option value="">{t("devices.allUnits")}</option>
-              {unitOptions.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {" ".repeat(u.depth)}
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
+          {/* What is down right now, in one line; nothing when all is well. */}
           {downNow.length > 0 && (
-            <section className="card down-now" aria-labelledby="down-now-title">
-              <h2 id="down-now-title">
-                <WifiOff size={16} aria-hidden />
-                {t("activity.downNow")}
-                <span className="num muted">{cameras(downNow)}</span>
-              </h2>
-              <ul>
-                {downNow.map((r) => (
-                  <li key={r.dev.id}>
-                    <span className="down-name">
-                      <strong>{r.title}</strong>
-                      <small title={r.sub}>{r.sub}</small>
+            <div className="down-alert" role="status">
+              <WifiOff size={16} aria-hidden />
+              <strong>{t("activity.downAlert")}</strong>
+              <span className="down-alert-list">
+                {downNow.slice(0, DOWN_SHOWN).map((r, i) => (
+                  <span key={r.dev.id} title={`${r.sub} · ${unitPath(units, r.unitId)}`}>
+                    {i > 0 && " · "}
+                    {r.title}
+                    <span className="num">
+                      {" — "}
+                      {r.offlineSince ? fmtDur(Date.now() - r.offlineSince) : t("activity.neverSeen")}
                     </span>
-                    <span className="muted down-unit" title={unitPath(units, r.unitId)}>
-                      {unitNames.get(r.unitId)}
-                    </span>
-                    {r.offlineSince ? (
-                      <span className="down-since">
-                        {t("activity.downSince", { time: fmtTime(r.offlineSince) })}
-                        <span className="num">{fmtDur(Date.now() - r.offlineSince)}</span>
-                      </span>
-                    ) : (
-                      <span className="down-since">{t("activity.neverSeen")}</span>
-                    )}
-                  </li>
+                  </span>
                 ))}
-              </ul>
-            </section>
+                {downNow.length > DOWN_SHOWN && <span className="muted"> · {t("activity.moreDown", { n: downNow.length - DOWN_SHOWN })}</span>}
+              </span>
+              <span className="spacer" />
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setFilter("offline");
+                  setTab("timeline");
+                }}
+              >
+                {t("activity.showOnTimeline")}
+              </button>
+            </div>
           )}
 
-          <section className="card timeline" aria-labelledby="timeline-title">
-            <div className="section-head">
-              <h2 id="timeline-title">{t("activity.timeline")}</h2>
-              <span className="hint">{t("activity.timelineHint")}</span>
-            </div>
-            {entries.length === 0 ? (
-              <EmptyState icon={Search} title={t("activity.noMatches")} />
-            ) : (
-              <div className="tl" onMouseLeave={() => setTip(null)}>
-                <div className="tl-row tl-axis" aria-hidden>
-                  <span />
-                  <div className="tl-ticks">
-                    {ticks.map((k) => (
-                      <span key={k.at} style={{ left: pct(k.at) }}>
-                        {k.label}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="tl-uptime-head" title={t("activity.uptimeTitle")}>
-                    {t("activity.uptime")}
-                  </span>
-                </div>
-                {tree.topUnits.map((u) => unitRows(u, 0))}
+          <section className="card activity-card">
+            <div className="activity-tabs">
+              <div className="tabs" role="tablist" aria-label={t("activity.title")}>
+                <button role="tab" aria-selected={tab === "timeline"} onClick={() => setTab("timeline")}>
+                  {t("activity.timeline")}
+                </button>
+                <button role="tab" aria-selected={tab === "journal"} onClick={() => setTab("journal")}>
+                  {t("activity.journal")}
+                  <span className="tab-count num">{journal.length}</span>
+                </button>
               </div>
-            )}
-          </section>
-
-          <section className="card journal" aria-labelledby="journal-title">
-            <div className="section-head">
-              <h2 id="journal-title">{t("activity.journal")}</h2>
-              <span className="num muted">{journal.length}</span>
               <span className="spacer" />
-              {journal.length > 0 && (
+              <div className="search">
+                <Search size={15} />
+                <input className="input" placeholder={t("common.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              {tab === "journal" && journal.length > 0 && (
                 <button className="btn btn-sm" onClick={download}>
                   <Download size={14} aria-hidden />
                   {t("activity.download")}
                 </button>
               )}
             </div>
-            {journal.length === 0 ? (
+
+            {tab === "timeline" ? (
+              entries.length === 0 ? (
+                <EmptyState icon={Search} title={t("activity.noMatches")} />
+              ) : (
+                <>
+                  <div className="tl-legend" aria-hidden>
+                    <span>
+                      <i className="lg-online" /> {t("activity.legendOnline")}
+                    </span>
+                    <span>
+                      <i className="lg-down" /> {t("activity.legendDown")}
+                    </span>
+                    <span>
+                      <i className="lg-open" /> {t("activity.legendOngoing")}
+                    </span>
+                    <span>
+                      <i className="lg-unknown" /> {t("activity.legendNotAdded")}
+                    </span>
+                  </div>
+                  <div className="tl" onMouseLeave={() => setTip(null)}>
+                    <div className="tl-row tl-axis" aria-hidden>
+                      <span />
+                      <div className="tl-ticks">
+                        {ticks.map((k) => (
+                          <span key={k.at} style={{ left: pct(k.at) }}>
+                            {k.label}
+                          </span>
+                        ))}
+                        <span className="tl-now">{t("activity.now")}</span>
+                      </div>
+                      <span className="tl-uptime-head" title={t("activity.uptimeTitle")}>
+                        {t("activity.uptime")}
+                      </span>
+                    </div>
+                    {tree.topUnits.map((u) => unitRows(u, 0))}
+                  </div>
+                </>
+              )
+            ) : journal.length === 0 ? (
               <p className="hint journal-empty">{t("activity.journalEmpty")}</p>
             ) : (
               <div className="table-wrap">

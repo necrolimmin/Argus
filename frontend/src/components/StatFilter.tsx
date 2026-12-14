@@ -14,17 +14,19 @@ interface Props<K extends string> {
   value: K;
   onChange: (key: K) => void;
   label: string;
+  /** One line of small chips instead of cards: for pages where the figures are a filter, not the point. */
+  compact?: boolean;
 }
 
 /**
  * The page's figures at a glance, which are also its filter: "6 devices,
  * 5 online, 1 offline". Pressing one shows only those rows.
  */
-export function StatFilter<K extends string>({ stats, value, onChange, label }: Props<K>) {
+export function StatFilter<K extends string>({ stats, value, onChange, label, compact = false }: Props<K>) {
   // The widest figure is the whole; the bar under each shows its share of it.
   const whole = Math.max(1, ...stats.map((s) => s.count));
   return (
-    <div className="stat-filter" role="group" aria-label={label}>
+    <div className={`stat-filter${compact ? " compact" : ""}`} role="group" aria-label={label}>
       {stats.map((s) => (
         <button
           type="button"
