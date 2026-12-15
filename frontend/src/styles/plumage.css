@@ -2091,11 +2091,6 @@ input[type="radio"],
   min-height: 28px;
 }
 
-.grp-head .tree-toggle:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .grp-name {
   min-width: 0;
   overflow: hidden;
@@ -2132,6 +2127,77 @@ input[type="radio"],
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--state-offline);
+}
+
+/* Inside a group, its cameras by state: each a row that opens to its tiles. */
+.grp-body > .st-grp {
+  grid-column: 1 / -1;
+}
+
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--sp-3) 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.st-head:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.st-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.15s var(--ease-out);
+}
+
+.st-head[aria-expanded="true"] .st-chevron {
+  transform: rotate(90deg);
+}
+
+.st-head .dot.dropped {
+  background: var(--lvl-warn);
+}
+
+.st-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.st-count {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.st-grp.offline .st-head {
+  border-color: color-mix(in srgb, var(--state-offline) 40%, var(--border));
+}
+
+.st-grp.offline .st-count {
+  color: var(--state-offline);
+  font-weight: 600;
+}
+
+.st-grp.dropped .st-count {
+  color: var(--lvl-warn);
+  font-weight: 600;
+}
+
+.st-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 var(--sp-1) var(--sp-4);
 }
 
 .grp > .meter {
@@ -2639,7 +2705,8 @@ input[type="radio"],
 }
 
 @media (max-width: 560px) {
-  .grp-body {
+  .grp-body,
+  .st-body {
     grid-template-columns: minmax(0, 1fr);
     padding-left: 8px;
   }

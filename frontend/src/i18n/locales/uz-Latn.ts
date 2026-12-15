@@ -778,6 +778,7 @@ const uzLatn: Locale = {
     groupTip: "Nimadir aloqasiz edi: {{from}} – {{to}} · {{dur}}",
     groupCount: "{{all}} tadan {{on}} tasi aloqada",
     groupOffline: "aloqasiz: {{n}}",
+    stateUnknown: "Holati nomaʼlum",
     leadShort: "Kameralar bilan aloqa bormi va qachon uzilgan.",
     downAlert: "Aloqa yoʻq:",
     moreDown: "yana {{n}}",

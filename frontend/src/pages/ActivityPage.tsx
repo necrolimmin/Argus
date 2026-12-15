@@ -91,6 +91,7 @@ export function ActivityPage() {
   const { data: units = [] } = useUnits();
   const { data: folders = [] } = useFolders();
   const [choices, setChoices] = useState(loadChoices);
+  const [passing, setPassing] = useState<{ mode: string; open: Record<string, boolean> }>({ mode: "", open: {} });
   const setOpen = (key: string, open: boolean) =>
     setChoices((prev) => {
       const next = { ...prev, [key]: open };
@@ -317,10 +318,19 @@ export function ActivityPage() {
     </div>
   );
 
-  // A search or a state filter shows every camera it found; otherwise every
-  // group, the top one too, stays closed until opened by hand.
+  // Without a search or a state filter every group, the top one too, stays
+  // closed until opened by hand, and that is remembered. With one, everything it
+  // found starts open; groups still open and close, but only until the filter
+  // or the search changes.
   const expandAll = searching || filter !== "all";
-  const isOpen = (key: string) => expandAll || (choices[key] ?? false);
+  const mode = `${filter}|${q}`;
+  const isOpen = (key: string) =>
+    expandAll ? ((passing.mode === mode ? passing.open[key] : undefined) ?? true) : (choices[key] ?? false);
+  const toggle = (key: string) => {
+    const open = !isOpen(key);
+    if (!expandAll) setOpen(key, open);
+    else setPassing((prev) => ({ mode, open: { ...(prev.mode === mode ? prev.open : {}), [key]: open } }));
+  };
 
   const groupRows = (
     key: string,
@@ -335,7 +345,7 @@ export function ActivityPage() {
     const off = all.filter((e) => e.row.state === "offline").length;
     const avg = average(all);
     const open = isOpen(key);
-    const toggleOpen = () => setOpen(key, !open);
+    const toggleOpen = () => toggle(key);
     return (
       <div key={key} className={`grp${open ? " open" : ""}`} role="group" aria-label={name} style={indent(depth)}>
         <div className={`grp-head${off ? " has-offline" : ""}`}>
@@ -346,12 +356,11 @@ export function ActivityPage() {
             onClick={toggleOpen}
             aria-label={open ? t("folders.collapse") : t("folders.expand")}
             title={open ? t("folders.collapse") : t("folders.expand")}
-            disabled={expandAll}
           >
             <ChevronRight size={14} aria-hidden />
           </button>
           {icon(open)}
-          <strong className="grp-name" title={name} onClick={() => !expandAll && toggleOpen()}>
+          <strong className="grp-name" title={name} onClick={toggleOpen}>
             {name}
           </strong>
           <span className="grp-count num" title={t("activity.groupCount", { on, all: all.length })}>
@@ -372,6 +381,46 @@ export function ActivityPage() {
     );
   };
 
+  // The cameras of one group, split by how they are doing: offline, dropped
+  // during the period, fine, not known. Each part opens on its own.
+  const stateRows = (parent: string, list: CamEntry[], avg: number | null): ReactNode => {
+    if (list.length === 0) return null;
+    const parts: { key: string; dot: string; label: string; cams: CamEntry[] }[] = [
+      { key: "offline", dot: "offline", label: t("activity.statOffline"), cams: [] },
+      { key: "dropped", dot: "dropped", label: t("activity.statDropped"), cams: [] },
+      { key: "online", dot: "online", label: t("activity.statOnline"), cams: [] },
+      { key: "unknown", dot: "", label: t("activity.stateUnknown"), cams: [] },
+    ];
+    for (const e of list) {
+      const r = e.row;
+      const i = r.state === "offline" ? 0 : r.spans.length > 0 ? 1 : r.state === "online" ? 2 : 3;
+      parts[i].cams.push(e);
+    }
+    return parts
+      .filter((p) => p.cams.length > 0)
+      .map((p) => {
+        const key = `${parent}:${p.key}`;
+        const open = isOpen(key);
+        return (
+          <div key={key} className={`st-grp ${p.key}${open ? " open" : ""}`}>
+            <button
+              type="button"
+              className="st-head"
+              aria-expanded={open}
+              onClick={() => toggle(key)}
+              title={open ? t("folders.collapse") : t("folders.expand")}
+            >
+              <ChevronRight size={14} className="st-chevron" aria-hidden />
+              <span className={`dot ${p.dot}`} aria-hidden />
+              <span className="st-name">{p.label}</span>
+              <span className="st-count num">{p.cams.length}</span>
+            </button>
+            {open && <div className="st-body">{p.cams.map((e) => cameraRow(e, 0, avg))}</div>}
+          </div>
+        );
+      });
+  };
+
   const folderRows = (n: FolderNode, depth: number): ReactNode => {
     const key = `f:${n.id}`;
     const icon = (open: boolean) => {
@@ -381,7 +430,7 @@ export function ActivityPage() {
     return groupRows(key, icon, n.name, depth, (avg) => (
       <>
         {n.children.map((c) => folderRows(c, depth + 1))}
-        {(tree.inFolder.get(n.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
+        {stateRows(key, tree.inFolder.get(n.id) ?? [], avg)}
       </>
     ));
   };
@@ -390,7 +439,7 @@ export function ActivityPage() {
     groupRows(`u:${u.id}`, () => <Building2 size={14} className="tree-icon" aria-hidden />, u.name, depth, (avg) => (
       <>
         {(tree.roots.get(u.id) ?? []).map((n) => folderRows(n, depth + 1))}
-        {(tree.loose.get(u.id) ?? []).map((e) => cameraRow(e, depth + 1, avg))}
+        {stateRows(`u:${u.id}`, tree.loose.get(u.id) ?? [], avg)}
         {(tree.children.get(u.id) ?? []).map((c) => unitRows(c, depth + 1))}
       </>
     ));
