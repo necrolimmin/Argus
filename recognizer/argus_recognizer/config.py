@@ -28,6 +28,13 @@ class Config:
     idle_fps: float = _f("ARGUS_IDLE_FPS", 1)
     active_fps: float = _f("ARGUS_ACTIVE_FPS", 5)
     active_hold: float = _f("ARGUS_ACTIVE_HOLD", 3)
+    # While the scene is empty, decode only key frames, if they come at least
+    # this often (seconds). Rarer key frames would delay the first sighting of
+    # a face, so such cameras keep decoding every frame. 0 turns this off.
+    idle_keyframe_gap: float = _f("ARGUS_IDLE_KEYFRAME_GAP", 1.2)
+    # Decoder threads per camera. Each thread holds frames of its own, so more
+    # threads cost memory for little gain at the rates sampled here.
+    decode_threads: int = int(_f("ARGUS_DECODE_THREADS", 2))
 
     min_det_score: float = _f("ARGUS_MIN_DET_SCORE", 0.6)
     # Smallest face side (px) worth matching, and worth reporting as unknown.

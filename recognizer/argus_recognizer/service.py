@@ -78,6 +78,8 @@ class Recognizer:
             "cameras": len(self.cameras),
             "running": len(self.readers),
             "connected": sum(r.connected for r in self.readers.values()),
+            # Idle cameras decoding only key frames right now.
+            "keyframes_only": sum(r.idle and r.gate.keys_only_possible for r in self.readers.values()),
             "gallery": len(self.gallery),
         }
 
@@ -108,7 +110,8 @@ class Recognizer:
             if cid not in wanted or changed:
                 self._stop_camera(cid)
         for cid in wanted - self.readers.keys():
-            reader = CameraReader(cid, self.cameras[cid]["stream_url"], self._wake)
+            reader = CameraReader(cid, self.cameras[cid]["stream_url"], self._wake,
+                                  key_gap=self.cfg.idle_keyframe_gap, threads=self.cfg.decode_threads)
             reader.fps = self.cfg.idle_fps
             self.readers[cid] = reader
             reader.start()
@@ -159,6 +162,7 @@ class Recognizer:
             self.active_until[cid] = at + self.cfg.active_hold
         active = self.active_until.get(cid, 0) > time.time()
         reader.fps = self.cfg.active_fps if active else self.cfg.idle_fps
+        reader.idle = not active
 
     # --- delivery ---------------------------------------------------------
 

@@ -76,3 +76,83 @@ def test_single_frame_and_tiny_faces_are_ignored():
         events += t.update([_face(300, 11, size=30)], FRAME, 1010 + i * 0.2, match)
     events += t.update([], FRAME, 1015, match)
     assert events == []
+
+
+# --- key frames only while idle -----------------------------------------------
+
+from argus_recognizer.stream import CameraReader, KeyGate  # noqa: E402
+
+
+def _feed(gate: KeyGate, idle: bool, frames: int, fps: float, gop: int, start: int = 0) -> list[int]:
+    """Frame numbers the gate lets through, for a stream with a key frame every `gop` frames."""
+    return [n for n in range(start, start + frames) if gate.admit(n % gop == 0, n / fps, idle)]
+
+
+def test_idle_decodes_only_frequent_key_frames():
+    gate = KeyGate(1.2)
+    # Until the gap between key frames is known, everything is decoded.
+    assert _feed(gate, True, 26, 25, 25) == list(range(26))
+    assert gate.gap == 1.0
+    # Idle with a key frame every second: only key frames.
+    assert _feed(gate, True, 55, 25, 25, start=26) == [50, 75]
+    # A face shows up mid-way between key frames: frames were skipped since the
+    # last key frame, so decoding resumes at the next one, then every frame.
+    assert _feed(gate, False, 35, 25, 25, start=81) == list(range(100, 116))
+    # Right after a decoded key frame nothing was skipped: decoding goes on at once.
+    gate2 = KeyGate(1.2)
+    _feed(gate2, True, 126, 25, 25)
+    assert _feed(gate2, False, 5, 25, 25, start=126) == [126, 127, 128, 129, 130]
+
+
+def test_rare_key_frames_keep_every_frame():
+    gate = KeyGate(1.2)
+    # A key frame every 2 s: skipping would delay the first sighting, so nothing is skipped.
+    assert _feed(gate, True, 120, 25, 50) == list(range(120))
+    assert gate.gap == 2.0 and not gate.keys_only_possible
+    assert not KeyGate(0).keys_only_possible
+
+
+def test_reader_decodes_key_frames_only_when_idle(tmp_path):
+    import av
+
+    path = tmp_path / "cam.mp4"
+    with av.open(str(path), "w") as out:
+        st = out.add_stream("libx264", rate=25)
+        st.width, st.height, st.pix_fmt = 64, 48, "yuv420p"
+        st.options = {"g": "25", "keyint_min": "25", "sc_threshold": "0", "bf": "0"}
+        for n in range(100):
+            img = np.full((48, 64, 3), n * 2 % 255, dtype=np.uint8)
+            for packet in st.encode(av.VideoFrame.from_ndarray(img, format="rgb24")):
+                out.mux(packet)
+        for packet in st.encode():
+            out.mux(packet)
+
+    import threading
+
+    from argus_recognizer import stream as stream_mod
+
+    def decoded(idle: bool) -> int:
+        admitted = []
+
+        class Counting(KeyGate):
+            def admit(self, key, ts, idle):
+                ok = super().admit(key, ts, idle)
+                admitted.append(ok)
+                return ok
+
+        real = stream_mod.KeyGate
+        stream_mod.KeyGate = Counting
+        try:
+            reader = CameraReader("c" * 8, str(path), threading.Event(), key_gap=1.2, threads=2)
+            reader.idle = idle
+            reader._read()
+        finally:
+            stream_mod.KeyGate = real
+        return sum(admitted)
+
+    # The first key frame is read while the stream is probed and dropped
+    # (fflags=nobuffer, as for a camera), so decoding starts at the second one.
+    # Busy: every frame from there, 75. Idle: the key frame at 1 s and the frames
+    # after it until the gap is known at 2 s, then key frames only: 1 + 24 + 2.
+    assert decoded(False) == 75
+    assert decoded(True) == 27
