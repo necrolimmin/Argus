@@ -239,6 +239,43 @@ class ActivityOut(BaseModel):
     devices: list[ActivityDevice]
 
 
+class CameraTech(BaseModel):
+    """What the device is and where it is; for admins only."""
+
+    host: str
+    model: str
+    serial: str
+    firmware: str
+    mac: str
+
+
+class ActivityDay(BaseModel):
+    day: date
+    # None when the device did not exist yet.
+    uptime: float | None
+
+
+class CameraActivityOut(BaseModel):
+    camera: ActivityCamera
+    device: ActivityDevice
+    # The other cameras of the same device share its outages.
+    siblings: int
+    tech: CameraTech | None = None
+    start: datetime
+    end: datetime
+    # The first outage the system ever recorded: before it, nothing was tracked.
+    history_from: datetime | None = None
+    uptime: float | None
+    previous_uptime: float | None
+    down_seconds: float
+    outage_count: int
+    longest_seconds: float
+    # Local days of the period, oldest first.
+    days: list[ActivityDay]
+    heat_days: list[date]
+    heat: list[list[float | None]]
+
+
 # --- devices --------------------------------------------------------------
 
 URL_VENDORS = (CameraVendor.rtsp, CameraVendor.http, CameraVendor.other)

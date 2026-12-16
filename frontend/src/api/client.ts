@@ -7,6 +7,7 @@ import type {
   ExtCamera,
   BulkResult,
   Camera,
+  CameraActivity,
   CameraSettings,
   Connection,
   CredentialProfile,
@@ -205,6 +206,7 @@ export const api = {
   deleteUnit: (id: string) => request<void>(`/api/org-units/${id}`, { method: "DELETE" }),
 
   activity: (hours: number) => request<Activity>(`/api/activity?hours=${hours}`),
+  cameraActivity: (id: string, hours: number) => request<CameraActivity>(`/api/activity/cameras/${id}?hours=${hours}`),
   attendance: (params: { date_from: string; date_to: string; org_unit_id?: string | null; q?: string }) =>
     request<Attendance>(`/api/attendance${query(params)}`),
   employeeDays: (id: string, params: { date_from: string; date_to: string; camera_id?: string | null }) =>

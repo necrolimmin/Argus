@@ -7,6 +7,7 @@ import type { Camera, Quality } from "../api/types";
 import { intlLocale } from "../i18n";
 import { useCameraStream } from "../lib/webrtc";
 import { DirectionBadge } from "./DirectionBadge";
+import { TileTiming, useStreamDebug } from "./StreamDebug";
 
 interface TileProps {
   camera: Camera;
@@ -73,7 +74,8 @@ function TileBody({
   onRetry,
 }: TileProps & { onRetry: () => void }) {
   const { t } = useTranslation();
-  const { videoRef, state } = useCameraStream(camera.id, quality, camera.enabled);
+  const { videoRef, state } = useCameraStream(camera.id, quality, camera.enabled, camera.name);
+  const debug = useStreamDebug();
   const status = !camera.enabled ? "disabled" : state;
   const { since, waited } = useSince(status);
   const sinceTime = new Date(since).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
@@ -124,6 +126,7 @@ function TileBody({
           <span>{t("cameras.disabled")}</span>
         </div>
       )}
+      {debug && <TileTiming cameraId={camera.id} quality={quality} />}
       {/* Viewfinder corners: they close in on the picture under the pointer. */}
       <span className="tile-corners" aria-hidden>
         <i />

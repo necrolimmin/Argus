@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, getToken } from "../api/client";
 import type { Quality } from "../api/types";
+import { type Stage, streamTimer } from "./streamDebug";
 
 export type StreamState = "connecting" | "live" | "offline";
 type Transport = "webrtc" | "mse";
 
 /** Close the current attempt; returns nothing. */
 type Stop = () => void;
+/** Notes a stage of the attempt for the measurement (`?debug`). */
+type Mark = (stage: Stage) => void;
 
 // WebRTC gets this long to show a picture before MSE is tried. go2rtc can
 // accept the offer and then send nothing when the codec does not fit.
@@ -43,22 +46,26 @@ function waitForIce(pc: RTCPeerConnection, ms: number): Promise<void> {
 }
 
 /** WebRTC through go2rtc; the SDP exchange goes via the backend for access checks. */
-function startWebrtc(cameraId: string, quality: Quality, video: HTMLVideoElement, fail: () => void): Stop {
+function startWebrtc(cameraId: string, quality: Quality, video: HTMLVideoElement, fail: () => void, mark: Mark): Stop {
   let stopped = false;
   const pc = new RTCPeerConnection();
   pc.addTransceiver("video", { direction: "recvonly" });
   pc.ontrack = (e) => {
+    mark("track");
     video.srcObject = e.streams[0] ?? new MediaStream([e.track]);
   };
   pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") mark("connected");
     if (!stopped && (pc.connectionState === "failed" || pc.connectionState === "closed")) fail();
   };
   (async () => {
     try {
       await pc.setLocalDescription(await pc.createOffer());
       await waitForIce(pc, 1500);
+      mark("ice");
       const sdp = pc.localDescription!.sdp;
       const answer = external ? await api.extWebrtc(cameraId, quality, sdp, external) : await api.webrtc(cameraId, quality, sdp);
+      mark("answer");
       if (!stopped) await pc.setRemoteDescription({ type: "answer", sdp: answer });
     } catch {
       if (!stopped) fail();
@@ -72,7 +79,7 @@ function startWebrtc(cameraId: string, quality: Quality, video: HTMLVideoElement
 }
 
 /** Fragmented MP4 over WebSocket into Media Source Extensions; plays H.265 too. */
-function startMse(cameraId: string, quality: Quality, video: HTMLVideoElement, fail: () => void): Stop {
+function startMse(cameraId: string, quality: Quality, video: HTMLVideoElement, fail: () => void, mark: Mark): Stop {
   const w = window as unknown as { ManagedMediaSource?: typeof MediaSource };
   const MS = w.ManagedMediaSource ?? window.MediaSource;
   if (!MS) {
@@ -124,9 +131,13 @@ function startMse(cameraId: string, quality: Quality, video: HTMLVideoElement, f
       : `${proto}://${location.host}/api/cameras/${cameraId}/mse?quality=${quality}&token=${encodeURIComponent(getToken() ?? "")}`,
   );
   ws.binaryType = "arraybuffer";
-  ws.onopen = () => ws.send(JSON.stringify({ type: "mse", value: codecs }));
+  ws.onopen = () => {
+    mark("socket");
+    ws.send(JSON.stringify({ type: "mse", value: codecs }));
+  };
   ws.onmessage = (ev) => {
     if (typeof ev.data !== "string") {
+      mark("data");
       queue.push(ev.data as ArrayBuffer);
       pump();
       return;
@@ -134,6 +145,7 @@ function startMse(cameraId: string, quality: Quality, video: HTMLVideoElement, f
     const msg = JSON.parse(ev.data);
     if (msg.type === "error") return die();
     if (msg.type !== "mse") return;
+    mark("init");
     const open = () => {
       try {
         buffer = ms.addSourceBuffer(msg.value);
@@ -176,13 +188,14 @@ function decodedFrames(video: HTMLVideoElement): number {
  * Plays a camera through go2rtc. Tries WebRTC (lowest delay) and falls back
  * to MSE, which also covers cameras sending H.265. Reconnects on its own.
  */
-export function useCameraStream(cameraId: string, quality: Quality, enabled = true) {
+export function useCameraStream(cameraId: string, quality: Quality, enabled = true, label = "") {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<StreamState>("connecting");
 
   useEffect(() => {
     const video = videoRef.current;
     if (!enabled || !video) return;
+    const measure = streamTimer(cameraId, quality, label);
     let cancelled = false;
     let stop: Stop = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -214,11 +227,13 @@ export function useCameraStream(cameraId: string, quality: Quality, enabled = tr
         timer = setTimeout(attempt, roundDone ? Math.min(30_000, 2_000 * 2 ** Math.floor(failures / 2)) : 0);
       };
       setState("connecting");
-      stop = starters[transport](cameraId, quality, video, () => fail(live));
+      measure.attempt(transport);
+      stop = starters[transport](cameraId, quality, video, () => fail(live), measure.mark);
       timer = setTimeout(() => !live && fail(), transport === "webrtc" ? WEBRTC_TIMEOUT : 15_000);
       onLive = () => {
         if (live) return;
         live = true;
+        measure.mark("frame");
         failures = 0;
         clearTimeout(timer);
         preferred.set(cameraId, transport);
@@ -251,7 +266,10 @@ export function useCameraStream(cameraId: string, quality: Quality, enabled = tr
       clearInterval(watchdog);
       video.removeEventListener("playing", playing);
       stop();
+      measure.drop();
     };
+    // The label only names the measurement; it does not restart the stream.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraId, quality, enabled]);
 
   return { videoRef, state };

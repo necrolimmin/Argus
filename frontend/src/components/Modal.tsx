@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 interface ModalProps {
@@ -9,9 +10,10 @@ interface ModalProps {
   footer?: ReactNode;
   narrow?: boolean;
   wide?: boolean;
+  className?: string;
 }
 
-export function Modal({ title, onClose, children, footer, narrow, wide }: ModalProps) {
+export function Modal({ title, onClose, children, footer, narrow, wide, className }: ModalProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -29,9 +31,11 @@ export function Modal({ title, onClose, children, footer, narrow, wide }: ModalP
     };
   }, []);
 
-  return (
+  // Drawn in document.body: pages keep a transform from their entrance
+  // animation, and a fixed backdrop inside one would follow the page's scroll.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
@@ -41,7 +45,8 @@ export function Modal({ title, onClose, children, footer, narrow, wide }: ModalP
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

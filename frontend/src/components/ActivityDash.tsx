@@ -39,7 +39,7 @@ export function Meter({ value, avg, thin = false }: { value: number | null; avg?
   );
 }
 
-function Panel({ icon, title, note, children, className = "" }: { icon: ReactNode; title: string; note?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ icon, title, note, children, className = "" }: { icon: ReactNode; title: string; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`dash-panel ${className}`}>
       <header className="dash-head">
@@ -112,6 +112,58 @@ function heatLevel(v: number | null): string {
   return v < 0.05 ? "l1" : v < 0.2 ? "l2" : v < 0.5 ? "l3" : "l4";
 }
 
+/** Seven days by 24 hours: the redder, the more camera time without connection. */
+export function HeatMap({ days, heat }: { days: string[]; heat: (number | null)[][] }) {
+  const { t } = useTranslation();
+  const weekday = (day: string) => t(`schedule.d${new Date(`${day}T12:00:00Z`).getUTCDay() || 7}`);
+  return (
+    <>
+      <div className="heat" role="img" aria-label={t("activity.dashHeat")}>
+        {heat.map((row, d) => (
+          <div key={days[d]} className="heat-row">
+            <span className="heat-day">{weekday(days[d])}</span>
+            {row.map((v, h) => (
+              <i
+                key={h}
+                className={heatLevel(v)}
+                title={
+                  v === null
+                    ? undefined
+                    : t("activity.heatCell", {
+                        day: new Date(`${days[d]}T12:00:00Z`).toLocaleDateString(intlLocale(), {
+                          timeZone: "UTC",
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                        }),
+                        hour: String(h).padStart(2, "0"),
+                        pct: pctText(v),
+                      })
+                }
+              />
+            ))}
+          </div>
+        ))}
+        <div className="heat-row heat-axis">
+          <span />
+          {[0, 6, 12, 18].map((h) => (
+            <b key={h} style={{ gridColumn: `${h + 2} / span 6` }}>
+              {String(h).padStart(2, "0")}
+            </b>
+          ))}
+        </div>
+      </div>
+      <div className="heat-legend">
+        {t("activity.heatLess")}
+        {["l0", "l1", "l2", "l3", "l4"].map((l) => (
+          <i key={l} className={l} />
+        ))}
+        {t("activity.heatMore")}
+      </div>
+    </>
+  );
+}
+
 export interface DashData {
   uptime: number | null;
   /** Null when there is nothing fair to compare with, such as while searching. */
@@ -130,8 +182,6 @@ export function ActivityDash({ data, fmtDur }: { data: DashData; fmtDur: (ms: nu
   const { t } = useTranslation();
   const all = data.on + data.off + data.unknown;
   const delta = data.uptime !== null && data.previous !== null ? (data.uptime - data.previous) * 100 : null;
-  const weekday = (day: string) => t(`schedule.d${new Date(`${day}T12:00:00Z`).getUTCDay() || 7}`);
-
   return (
     <aside className="activity-dash" aria-label={t("activity.dashLabel")}>
       <Panel icon={<Gauge size={14} aria-hidden />} title={t(`activity.periodsFor.${data.period}`)} className="dash-kpi">
@@ -194,48 +244,7 @@ export function ActivityDash({ data, fmtDur }: { data: DashData; fmtDur: (ms: nu
       )}
 
       <Panel icon={<Clock size={14} aria-hidden />} title={t("activity.dashHeat")} note={t("activity.dashHeatNote")}>
-        <div className="heat" role="img" aria-label={t("activity.dashHeat")}>
-          {data.heat.map((row, d) => (
-            <div key={data.heatDays[d]} className="heat-row">
-              <span className="heat-day">{weekday(data.heatDays[d])}</span>
-              {row.map((v, h) => (
-                <i
-                  key={h}
-                  className={heatLevel(v)}
-                  title={
-                    v === null
-                      ? undefined
-                      : t("activity.heatCell", {
-                          day: new Date(`${data.heatDays[d]}T12:00:00Z`).toLocaleDateString(intlLocale(), {
-                            timeZone: "UTC",
-                            weekday: "short",
-                            day: "numeric",
-                            month: "short",
-                          }),
-                          hour: String(h).padStart(2, "0"),
-                          pct: pctText(v),
-                        })
-                  }
-                />
-              ))}
-            </div>
-          ))}
-          <div className="heat-row heat-axis">
-            <span />
-            {[0, 6, 12, 18].map((h) => (
-              <b key={h} style={{ gridColumn: `${h + 2} / span 6` }}>
-                {String(h).padStart(2, "0")}
-              </b>
-            ))}
-          </div>
-        </div>
-        <div className="heat-legend">
-          {t("activity.heatLess")}
-          {["l0", "l1", "l2", "l3", "l4"].map((l) => (
-            <i key={l} className={l} />
-          ))}
-          {t("activity.heatMore")}
-        </div>
+        <HeatMap days={data.heatDays} heat={data.heat} />
       </Panel>
 
       <Panel icon={<WifiOff size={14} aria-hidden />} title={t("activity.dashLongest")}>

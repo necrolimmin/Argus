@@ -66,6 +66,29 @@ export interface Activity {
   devices: ActivityDevice[];
 }
 
+/** One camera on the status page: its period, day by day and hour by hour. */
+export interface CameraActivity {
+  camera: ActivityDevice["cameras"][number];
+  /** The camera's device, with its outages in the period. */
+  device: ActivityDevice;
+  /** Other cameras of the same device; they share its outages. */
+  siblings: number;
+  /** For admins only. */
+  tech: { host: string; model: string; serial: string; firmware: string; mac: string } | null;
+  start: string;
+  end: string;
+  /** The first outage ever recorded: before it, nothing was tracked. */
+  history_from: string | null;
+  uptime: number | null;
+  previous_uptime: number | null;
+  down_seconds: number;
+  outage_count: number;
+  longest_seconds: number;
+  days: { day: string; uptime: number | null }[];
+  heat_days: string[];
+  heat: (number | null)[][];
+}
+
 export interface AttEmployee {
   id: string;
   full_name: string;

@@ -16,6 +16,7 @@ import { api } from "../api/client";
 import { useFolders, useUnits } from "../api/queries";
 import type { ActivityDevice, OrgUnit } from "../api/types";
 import { ActivityDash, type DashData, level, Meter, pctText, Stopwatch } from "../components/ActivityDash";
+import { CameraStatusModal } from "../components/CameraStatusModal";
 import { FloatTip } from "../components/FloatTip";
 import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
@@ -88,6 +89,8 @@ export function ActivityPage() {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(JOURNAL_PAGE);
   const [tip, setTip] = useState<{ x: number; y: number; node: ReactNode } | null>(null);
+  // The camera whose card is open.
+  const [card, setCard] = useState<string | null>(null);
   const { data: units = [] } = useUnits();
   const { data: folders = [] } = useFolders();
   const [choices, setChoices] = useState(loadChoices);
@@ -293,8 +296,14 @@ export function ActivityPage() {
         </span>
         {avg !== null && <span className="muted">{t("activity.tipAvg", { pct: pctText(avg) })}</span>}
         <span className="muted">{last ? outageText(last) : t("activity.tipNoOutages")}</span>
+        <span className="tip-hint">{t("activity.card.open")}</span>
       </>
     );
+  };
+
+  const openCard = (id: string) => {
+    setTip(null);
+    setCard(id);
   };
 
   const cameraRow = (e: CamEntry, depth: number, avg: number | null) => (
@@ -302,6 +311,16 @@ export function ActivityPage() {
       key={e.cam.id}
       className={`cam-row ${e.row.state}`}
       style={indent(depth)}
+      role="button"
+      tabIndex={0}
+      aria-haspopup="dialog"
+      onClick={() => openCard(e.cam.id)}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          openCard(e.cam.id);
+        }
+      }}
       onMouseMove={(ev) => showTip(ev, camTip(e, avg))}
       onMouseLeave={() => setTip(null)}
     >
@@ -342,13 +361,12 @@ export function ActivityPage() {
     const all = tree.deep.get(key) ?? [];
     if (all.length === 0) return null;
     const on = all.filter((e) => e.row.state === "online").length;
-    const off = all.filter((e) => e.row.state === "offline").length;
     const avg = average(all);
     const open = isOpen(key);
     const toggleOpen = () => toggle(key);
     return (
       <div key={key} className={`grp${open ? " open" : ""}`} role="group" aria-label={name} style={indent(depth)}>
-        <div className={`grp-head${off ? " has-offline" : ""}`}>
+        <div className="grp-head">
           <button
             type="button"
             className="tree-toggle"
@@ -367,11 +385,6 @@ export function ActivityPage() {
             {on}
             <small> / {all.length}</small>
           </span>
-          {off > 0 && (
-            <span className="grp-off num">
-              <span className="dot offline" aria-hidden /> {t("activity.groupOffline", { n: off })}
-            </span>
-          )}
           <span className="spacer" />
           <span className={`cam-row-pct num ${level(avg)}`}>{pctText(avg)}</span>
         </div>
@@ -381,19 +394,19 @@ export function ActivityPage() {
     );
   };
 
-  // The cameras of one group, split by how they are doing: offline, dropped
-  // during the period, fine, not known. Each part opens on its own.
+  // The cameras of one group, split by how they are doing: fine first, then
+  // dropped during the period, offline, not known. Each part opens on its own.
   const stateRows = (parent: string, list: CamEntry[], avg: number | null): ReactNode => {
     if (list.length === 0) return null;
     const parts: { key: string; dot: string; label: string; cams: CamEntry[] }[] = [
-      { key: "offline", dot: "offline", label: t("activity.statOffline"), cams: [] },
-      { key: "dropped", dot: "dropped", label: t("activity.statDropped"), cams: [] },
       { key: "online", dot: "online", label: t("activity.statOnline"), cams: [] },
+      { key: "dropped", dot: "dropped", label: t("activity.statDropped"), cams: [] },
+      { key: "offline", dot: "offline", label: t("activity.statOffline"), cams: [] },
       { key: "unknown", dot: "", label: t("activity.stateUnknown"), cams: [] },
     ];
     for (const e of list) {
       const r = e.row;
-      const i = r.state === "offline" ? 0 : r.spans.length > 0 ? 1 : r.state === "online" ? 2 : 3;
+      const i = r.state === "offline" ? 2 : r.spans.length > 0 ? 1 : r.state === "online" ? 0 : 3;
       parts[i].cams.push(e);
     }
     return parts
@@ -548,38 +561,8 @@ export function ActivityPage() {
         <>
           <StatFilter stats={stats} value={filter} onChange={setFilter} label={t("activity.statsLabel")} compact />
 
-          {/* What is down right now, in one line; nothing when all is well. */}
-          {downNow.length > 0 && (
-            <div className="down-alert" role="status">
-              <WifiOff size={16} aria-hidden />
-              <strong>{t("activity.downAlert")}</strong>
-              <span className="down-alert-list">
-                {downNow.slice(0, DOWN_SHOWN).map((r, i) => (
-                  <span key={r.dev.id} title={`${r.sub} · ${unitPath(units, r.unitId)}`}>
-                    {i > 0 && " · "}
-                    {r.title}
-                    <span className="num">
-                      {" — "}
-                      {r.offlineSince ? fmtDur(Date.now() - r.offlineSince) : t("activity.neverSeen")}
-                    </span>
-                  </span>
-                ))}
-                {downNow.length > DOWN_SHOWN && <span className="muted"> · {t("activity.moreDown", { n: downNow.length - DOWN_SHOWN })}</span>}
-              </span>
-              <span className="spacer" />
-              <button
-                className="btn btn-sm"
-                onClick={() => {
-                  setFilter("offline");
-                  setTab("timeline");
-                }}
-              >
-                {t("activity.showOnTimeline")}
-              </button>
-            </div>
-          )}
-
           <div className="activity-layout">
+          <div className="activity-main">
           <section className="card activity-card">
             <div className="activity-tabs">
               <div className="tabs" role="tablist" aria-label={t("activity.title")}>
@@ -668,9 +651,51 @@ export function ActivityPage() {
               </div>
             )}
           </section>
+          {/* What is down right now, in one line, under the list: the good news comes first. */}
+          {downNow.length > 0 && (
+            <div className="down-alert" role="status">
+              <WifiOff size={16} aria-hidden />
+              <strong>{t("activity.downAlert")}</strong>
+              <span className="down-alert-list">
+                {downNow.slice(0, DOWN_SHOWN).map((r, i) => (
+                  <span key={r.dev.id} title={`${r.sub} · ${unitPath(units, r.unitId)}`}>
+                    {i > 0 && " · "}
+                    {r.title}
+                    <span className="num">
+                      {" — "}
+                      {r.offlineSince ? fmtDur(Date.now() - r.offlineSince) : t("activity.neverSeen")}
+                    </span>
+                  </span>
+                ))}
+                {downNow.length > DOWN_SHOWN && <span className="muted"> · {t("activity.moreDown", { n: downNow.length - DOWN_SHOWN })}</span>}
+              </span>
+              <span className="spacer" />
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setFilter("offline");
+                  setTab("timeline");
+                }}
+              >
+                {t("activity.showOnTimeline")}
+              </button>
+            </div>
+          )}
+          </div>
           <ActivityDash data={dash} fmtDur={fmtDur} />
           </div>
         </>
+      )}
+
+      {card && (
+        <CameraStatusModal
+          cameraId={card}
+          hours={hours}
+          units={units}
+          fmtDur={fmtDur}
+          fmtTime={fmtTime}
+          onClose={() => setCard(null)}
+        />
       )}
 
       {tip && (

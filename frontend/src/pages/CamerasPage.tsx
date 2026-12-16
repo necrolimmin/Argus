@@ -10,6 +10,7 @@ import { GroupCheck } from "../components/CameraAccess";
 import { CameraTree } from "../components/CameraTree";
 import { DeleteFolder, FolderCamerasModal, FolderModal } from "../components/FolderModals";
 import { CameraTile, ChannelTag, FullscreenCamera } from "../components/CameraTile";
+import { StreamDebugPanel, useStreamDebug } from "../components/StreamDebug";
 import { DirectionBadge } from "../components/DirectionBadge";
 import { EventsDock } from "../components/EventsDock";
 import { Logo } from "../components/Layout";
@@ -58,6 +59,8 @@ export function CamerasPage() {
     return () => ro.disconnect();
   }, []);
   const user = useAuth((s) => s.user);
+  // Where the seconds go before a picture shows: admins, with ?debug in the address.
+  const streamDebug = useStreamDebug();
   const admin = isAdmin(user);
   // A viewer has no units: their list is the cameras given to them.
   const viewer = isViewer(user);
@@ -463,6 +466,7 @@ export function CamerasPage() {
         {!viewer && faceIds.length > 0 && <EventsDock cameraIds={faceIds} defaultUnitId={wall.unitId} />}
       </section>
 
+      {streamDebug && <StreamDebugPanel />}
       {fullscreen && (
         <FullscreenCamera camera={fullscreen} channelTag={recorders.has(fullscreen.device_id)} onClose={() => setFullscreen(null)} />
       )}
