@@ -178,6 +178,13 @@ class CameraUpdate(BaseModel):
         return self
 
 
+class CamerasEnabled(BaseModel):
+    """Turns several channels on or off at once, e.g. the empty ones of a recorder."""
+
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+    enabled: bool
+
+
 class CameraOut(ORM):
     id: uuid.UUID
     device_id: uuid.UUID

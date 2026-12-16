@@ -8,6 +8,8 @@ import {
   KeyRound,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Radar,
   RefreshCw,
   ScanFace,
@@ -27,7 +29,7 @@ import { DirectionBadge } from "../components/DirectionBadge";
 import { MenuButton } from "../components/MenuButton";
 import { Confirm } from "../components/Modal";
 import { type RowAction, RowActions } from "../components/RowActions";
-import { StatFilter } from "../components/StatFilter";
+import { type Stat, StatFilter } from "../components/StatFilter";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { intlLocale } from "../i18n";
 import { codeText, errorText } from "../lib/errors";
@@ -44,7 +46,8 @@ import { IsupModal, useIsupInfo } from "./devices/IsupModal";
 import { ScanModal } from "./devices/ScanModal";
 import { SyncModal } from "./devices/SyncModal";
 
-type Status = "all" | "online" | "offline" | "unknown";
+// "novideo" is about channels: the device answers, but a channel sends no picture.
+type Status = "all" | "online" | "offline" | "unknown" | "novideo";
 type Dialog =
   | { kind: "add"; preset?: { vendor: Vendor; host: string; http_port?: number | null } }
   | { kind: "scan" }
@@ -58,11 +61,14 @@ type Dialog =
   | { kind: "deleteDevice"; device: Device }
   | { kind: "deleteCamera"; camera: Camera };
 
-function statusOf(d: Device): Exclude<Status, "all"> {
+function statusOf(d: Device): Exclude<Status, "all" | "novideo"> {
   // An ISUP device that has never connected is waiting, not broken.
   if (d.vendor === "isup" && !d.last_seen_at) return "unknown";
   return d.online === null ? "unknown" : d.online ? "online" : "offline";
 }
+
+/** A channel the device answers for but that sends no video: usually an empty recorder input. */
+const noVideo = (d: Device, c: Camera) => d.online === true && c.enabled && c.video_ok === false;
 
 export function DevicesPage() {
   const { t } = useTranslation();
@@ -118,7 +124,8 @@ export function DevicesPage() {
     const q = query.trim().toLowerCase();
     return devices.filter(
       (d) =>
-        (status === "all" || statusOf(d) === status) &&
+        (status === "all" ||
+          (status === "novideo" ? d.cameras.some((c) => noVideo(d, c)) : statusOf(d) === status)) &&
         (!vendor || d.vendor === vendor) &&
         inUnit(d) &&
         (!q ||
@@ -129,6 +136,24 @@ export function DevicesPage() {
   }, [devices, query, status, vendor, inUnit]);
 
   const vendorsPresent = useMemo(() => [...new Set(devices.map((d) => d.vendor))], [devices]);
+
+  // The channels a device row lists: with "no video" chosen, only those, so that
+  // "select all" picks exactly the empty inputs.
+  const channelsOf = (d: Device) => (status === "novideo" ? d.cameras.filter((c) => noVideo(d, c)) : d.cameras);
+  const noVideoCount = devices.reduce((n, d) => n + d.cameras.filter((c) => noVideo(d, c)).length, 0);
+  // Ticked channels count only while their row is on screen, so a filter change cannot act on hidden ones.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // The "no video" view is about channels, so it opens every device; a click folds one.
+  const isOpen = (d: Device) => (status === "novideo" ? !open.has(d.id) : open.has(d.id));
+  const shownChannels = rows.filter(isOpen).flatMap(channelsOf);
+  const pickedShown = shownChannels.filter((c) => picked.has(c.id));
+  const pick = (id: string) =>
+    setPicked((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.devices });
@@ -152,6 +177,24 @@ export function DevicesPage() {
     },
   });
 
+  const switchPicked = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      // Only the channels that actually change are worth counting in the message.
+      const changing = pickedShown.filter((c) => c.enabled !== enabled);
+      await api.setCamerasEnabled(
+        changing.map((c) => c.id),
+        enabled,
+      );
+      return changing.length;
+    },
+    onSuccess: (count, enabled) => {
+      refresh();
+      setPicked(new Set());
+      notify(t(enabled ? "devices.pickedEnabled" : "devices.pickedDisabled", { count }));
+    },
+    onError: (e) => notify(errorText(t, e), "error"),
+  });
+
   if (!admin) return <Navigate to="/cameras" replace />;
 
   const toggle = (id: string) =>
@@ -163,13 +206,36 @@ export function DevicesPage() {
     });
 
   const filtered = query !== "" || status !== "all" || vendor !== "" || unitId !== "";
+  // Rows fold back and ticks clear: "no video" opens devices by default, the other views do not.
+  const chooseStatus = (s: Status) => {
+    setStatus(s);
+    setOpen(new Set());
+    setPicked(new Set());
+  };
   const resetFilters = () => {
     setQuery("");
-    setStatus("all");
+    chooseStatus("all");
     setVendor("");
     setUnitId("");
   };
   const offline = devices.filter((d) => statusOf(d) === "offline").length;
+  const stats: Stat<Status>[] = (["all", "online", "offline", "unknown"] as const).map((s) => ({
+    key: s,
+    label: s === "all" ? t("devices.title") : t(`devices.status.${s}`),
+    count: s === "all" ? devices.length : devices.filter((d) => statusOf(d) === s).length,
+    dot: s === "all" ? undefined : s,
+    attention: s === "offline",
+  }));
+  // Counted in channels, not devices: the figure is how many inputs to look at.
+  if (noVideoCount > 0 || status === "novideo")
+    stats.push({
+      key: "novideo",
+      label: t("devices.status.novideo"),
+      count: noVideoCount,
+      dot: "novideo",
+      attention: true,
+      title: t("devices.noVideoTitle"),
+    });
   const headers = [
     t("devices.colName"),
     t("devices.colType"),
@@ -287,14 +353,8 @@ export function DevicesPage() {
         <StatFilter
           label={t("devices.colStatus")}
           value={status}
-          onChange={setStatus}
-          stats={(["all", "online", "offline", "unknown"] as Status[]).map((s) => ({
-            key: s,
-            label: s === "all" ? t("devices.title") : t(`devices.status.${s}`),
-            count: s === "all" ? devices.length : devices.filter((d) => statusOf(d) === s).length,
-            dot: s === "all" ? undefined : s,
-            attention: s === "offline",
-          }))}
+          onChange={chooseStatus}
+          stats={stats}
         />
       )}
 
@@ -344,6 +404,53 @@ export function DevicesPage() {
         </div>
       )}
 
+      {/* Ticked channels, or the "no video" view: what can be done to them together. */}
+      {(pickedShown.length > 0 || (status === "novideo" && shownChannels.length > 0)) && (
+        <div className="pick-bar" role="region" aria-label={t("devices.pickedTitle")}>
+          {pickedShown.length > 0 ? (
+            <span className="pick-count">{t("devices.picked", { count: pickedShown.length })}</span>
+          ) : (
+            <span className="muted">{t("devices.noVideoLead")}</span>
+          )}
+          <span className="spacer" />
+          {pickedShown.length < shownChannels.length && (
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => setPicked(new Set(shownChannels.map((c) => c.id)))}
+            >
+              {t("devices.pickAll", { count: shownChannels.length })}
+            </button>
+          )}
+          {pickedShown.length > 0 && (
+            <>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())}>
+                {t("devices.pickNone")}
+              </button>
+              {pickedShown.some((c) => !c.enabled) && (
+                <button
+                  className="btn btn-sm"
+                  disabled={switchPicked.isPending}
+                  onClick={() => switchPicked.mutate(true)}
+                >
+                  <Power size={14} />
+                  {t("devices.enablePicked")}
+                </button>
+              )}
+              {pickedShown.some((c) => c.enabled) && (
+                <button
+                  className="btn btn-sm"
+                  disabled={switchPicked.isPending}
+                  onClick={() => switchPicked.mutate(false)}
+                >
+                  <PowerOff size={14} />
+                  {t("devices.disablePicked")}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       <div className="card">
         {list.isPending ? (
           <Skeleton rows={6} columns={[64, 96, 180, 96, 110, 72]} headers={headers} />
@@ -368,7 +475,7 @@ export function DevicesPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Search}
-            title={t("devices.noMatches")}
+            title={status === "novideo" && noVideoCount === 0 ? t("devices.noVideoNone") : t("devices.noMatches")}
             action={
               <button className="btn btn-sm" onClick={resetFilters}>
                 {t("states.resetFilters")}
@@ -402,7 +509,7 @@ export function DevicesPage() {
               </thead>
               <tbody>
                 {rows.map((d) => {
-                  const expanded = open.has(d.id);
+                  const expanded = isOpen(d);
                   const single = d.cameras.length === 1 && d.kind === "camera";
                   const st = statusOf(d);
                   const path = unitPath(units, d.org_unit_id);
@@ -483,9 +590,20 @@ export function DevicesPage() {
                         </td>
                       </tr>
                       {expanded &&
-                        d.cameras.map((c) => (
-                          <tr key={c.id} className="sub-row" onClick={() => setDialog({ kind: "camera", camera: c })}>
-                            <td />
+                        channelsOf(d).map((c) => (
+                          <tr
+                            key={c.id}
+                            className={`sub-row${picked.has(c.id) ? " picked" : ""}`}
+                            onClick={() => setDialog({ kind: "camera", camera: c })}
+                          >
+                            <td className="pick-cell" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={picked.has(c.id)}
+                                onChange={() => pick(c.id)}
+                                aria-label={t("devices.pickChannel", { name: c.name })}
+                              />
+                            </td>
                             <td>
                               <span className="channel-no num">{c.channel}</span>
                               <span className={c.enabled ? undefined : "muted"}>{c.name}</span>
@@ -504,7 +622,15 @@ export function DevicesPage() {
                               {unitNames.get(c.org_unit_id)}
                               {folderOf(c)}
                             </td>
-                            <td />
+                            <td>
+                              {!c.enabled ? (
+                                <span className="status-dot unknown">{t("devices.channelOff")}</span>
+                              ) : noVideo(d, c) ? (
+                                <span className="status-dot novideo" title={t("devices.noVideoTitle")}>
+                                  {t("devices.status.novideo")}
+                                </span>
+                              ) : null}
+                            </td>
                             <td className="actions">
                               <RowActions
                                 actions={[

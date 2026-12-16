@@ -11,7 +11,7 @@ from websockets.exceptions import WebSocketException
 from app.db import SessionLocal
 from app.deps import AdminUser, CurrentUser, Session, can_watch, scope_path, user_from_token, viewer_cameras
 from app.models import Camera, CameraVendor, OrgUnit, StreamQuality, User, UserRole
-from app.schemas import CameraOut, CameraUpdate
+from app.schemas import CameraOut, CamerasEnabled, CameraUpdate
 from app.services import cloud, isup, video_check
 from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
@@ -107,6 +107,27 @@ async def list_cameras(
     if face_recognition is not None:
         query = query.where(Camera.face_recognition == face_recognition)
     return [_out(c, user) for c in (await session.scalars(query)).unique().all()]
+
+
+@router.post("/enabled", response_model=list[CameraOut])
+async def set_enabled(body: CamerasEnabled, user: AdminUser, session: Session):
+    """Turns the listed channels on or off; a disabled one leaves go2rtc and the checks."""
+    ids = list(dict.fromkeys(body.ids))
+    changed: list[uuid.UUID] = []
+    for cid in ids:
+        cam = await _camera_in_scope(session, user, cid)
+        if cam.enabled != body.enabled:
+            cam.enabled = body.enabled
+            changed.append(cam.id)
+    await session.commit()
+    # Columns the database fills on update are expired by the commit.
+    cams = [await session.get(Camera, cid, populate_existing=True) for cid in ids]
+    for cam in cams:
+        if cam.id in changed:
+            await safe_register(cam)
+    if body.enabled and changed:
+        video_check.soon(changed)
+    return [_out(c, user) for c in cams]
 
 
 @router.get("/{camera_id}", response_model=CameraOut)

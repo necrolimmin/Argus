@@ -51,6 +51,43 @@ def test_recorder_channels_units_and_cascade(client, admin, tree):
     assert len(events) == 1 and events[0]["camera_id"] is None and events[0]["camera_name"] == "Gate"
 
 
+def test_empty_channels_are_switched_off_together(client, admin, tree, monkeypatch):
+    registered = []
+
+    async def register(cam):
+        registered.append((cam.name, cam.enabled))
+
+    monkeypatch.setattr("app.api.cameras.safe_register", register)
+    body = device_body(
+        tree["enterprise"]["id"],
+        name="NVR",
+        channels=[{"channel": n, "name": f"Channel{n}"} for n in (1, 2, 3)],
+    )
+    cams = client.post("/api/devices", json=body, headers=admin).json()["cameras"]
+    ids = [c["id"] for c in cams[1:]]
+
+    r = client.post("/api/cameras/enabled", json={"ids": ids, "enabled": False}, headers=admin)
+    assert r.status_code == 200, r.text
+    assert [c["enabled"] for c in r.json()] == [False, False]
+    listed = {c["name"]: c["enabled"] for c in client.get("/api/cameras", headers=admin).json()}
+    assert listed == {"Channel1": True, "Channel2": False, "Channel3": False}
+    # go2rtc hears about each changed channel once; an unchanged one is left alone.
+    assert registered == [("Channel2", False), ("Channel3", False)]
+    registered.clear()
+    client.post("/api/cameras/enabled", json={"ids": [ids[0], cams[0]["id"]], "enabled": True}, headers=admin)
+    assert registered == [("Channel2", True)]
+
+    # An unknown camera stops the whole request, so nothing is half done.
+    r = client.post(
+        "/api/cameras/enabled",
+        json={"ids": [cams[0]["id"], "00000000-0000-0000-0000-000000000000"], "enabled": False},
+        headers=admin,
+    )
+    assert r.status_code == 404
+    listed = {c["name"]: c["enabled"] for c in client.get("/api/cameras", headers=admin).json()}
+    assert listed["Channel1"] is True
+
+
 def test_deleting_last_camera_removes_single_device(client, admin, tree):
     cam = add_camera(client, admin, tree["section"]["id"])
     assert client.delete(f"/api/cameras/{cam['id']}", headers=admin).status_code == 204

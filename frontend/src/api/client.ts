@@ -226,6 +226,8 @@ export const api = {
     request<Camera[]>(`/api/cameras${query(params)}`),
   updateCamera: (id: string, body: CameraSettings) => request<Camera>(`/api/cameras/${id}`, json("PUT", body)),
   deleteCamera: (id: string) => request<void>(`/api/cameras/${id}`, { method: "DELETE" }),
+  setCamerasEnabled: (ids: string[], enabled: boolean) =>
+    request<Camera[]>("/api/cameras/enabled", json("POST", { ids, enabled })),
   webrtc: (id: string, quality: Quality, sdp: string) =>
     request<string>(`/api/cameras/${id}/webrtc?quality=${quality}`, {
       method: "POST",

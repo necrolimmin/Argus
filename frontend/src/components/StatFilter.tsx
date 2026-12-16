@@ -3,7 +3,7 @@ export interface Stat<K extends string> {
   label: string;
   count: number;
   /** A state dot before the label: online, offline, unknown. */
-  dot?: "online" | "offline" | "unknown";
+  dot?: "online" | "offline" | "unknown" | "novideo";
   /** Something to look at: drawn with a warning edge when the count is above zero. */
   attention?: boolean;
   title?: string;

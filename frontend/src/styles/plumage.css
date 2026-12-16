@@ -281,6 +281,13 @@ input[type="radio"],
   background: var(--state-unknown);
 }
 
+/* A channel the device answers for but that sends no picture: amber, as on the camera list. */
+.stat-share.novideo i,
+.dot.novideo,
+.status-dot.novideo::before {
+  background: var(--state-warn);
+}
+
 /* ----------------------------------------------------- tables and panels */
 
 .card {
@@ -296,6 +303,51 @@ input[type="radio"],
 .table tbody tr.selected td:first-child,
 .table tbody tr.open td:first-child {
   box-shadow: inset 2px 0 0 var(--iris-1);
+}
+
+/* Ticking channels to switch them on or off together. The box sits where a
+   device row has its caret; a ticked row keeps the selection edge. */
+.devices-table .pick-cell {
+  cursor: default;
+  text-align: center;
+}
+
+.devices-table .pick-cell input {
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--iris-1);
+}
+
+.table tbody tr.picked td {
+  background: color-mix(in srgb, var(--iris-1) 8%, var(--surface-2));
+}
+
+.table tbody tr.picked td:first-child {
+  box-shadow: inset 2px 0 0 var(--iris-1);
+}
+
+.pick-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  box-shadow: inset 3px 0 0 var(--iris-1);
+  font-size: var(--fs-sm);
+}
+
+.pick-bar .muted {
+  min-width: 0;
+}
+
+.pick-count {
+  font-weight: 500;
 }
 
 .tree-row.active {
