@@ -19,6 +19,7 @@ from app.services.outages import aware
 from app.services.streams import (
     Go2rtcError,
     go2rtc,
+    has_video,
     playable_quality,
     safe_register,
     safe_unregister,
@@ -49,12 +50,23 @@ async def _camera_in_scope(session, user, camera_id: uuid.UUID) -> Camera:
 
 
 async def open_stream(cam: Camera, quality: StreamQuality) -> str:
-    """Wakes the camera's stream if it is opened on demand; returns its go2rtc name."""
+    """Wakes the camera's stream if it is opened on demand; returns its go2rtc name.
+
+    A cloud camera the cloud lists as off, or one whose video the bridge
+    reports it cannot get, is refused at once with the reason, instead of
+    letting go2rtc fail on the placeholder address and the page retry.
+    """
     if cam.device.vendor == CameraVendor.isup and isup.enabled():
         await isup.touch(cam, quality)
     elif cam.device.vendor == CameraVendor.cloud:
         quality = playable_quality(cam, quality)
+        if cam.device.online is False:
+            raise HTTPException(status.HTTP_409_CONFLICT, "cloud_offline")
         await cloud.touch(cam, quality)
+        name = stream_name(cam.id, quality)
+        st = (cloud.stream_state(cam).get(quality.value) or {}).get("state")
+        if st in ("offline", "encrypted") and not await has_video(name):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"cloud_{st}")
     return stream_name(cam.id, quality)
 
 
@@ -183,7 +195,13 @@ async def relay_mse(ws: WebSocket, cam: Camera, quality: StreamQuality) -> None:
     """Accepts the socket and pipes go2rtc's MSE stream through it until either side leaves."""
     camera_id = cam.id
     await ws.accept()
-    name = await open_stream(cam, quality)
+    try:
+        name = await open_stream(cam, quality)
+    except HTTPException as exc:
+        # The page shows why, as it does for WebRTC.
+        await ws.send_json({"type": "error", "value": exc.detail})
+        await ws.close()
+        return
     try:
         await go2rtc().ensure(cam, name)
         async with ws_connect(go2rtc().ws_url(name), max_size=None) as upstream:

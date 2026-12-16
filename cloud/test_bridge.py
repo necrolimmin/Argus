@@ -134,6 +134,10 @@ def test_sub_falls_back_to_main(br, monkeypatch):
     assert _wait(lambda: br.report()["streams"]["cam_ab_sub"]["sub_fallback"], seconds=15)
 
 
+def test_missing_devices_are_asked_less_and_less():
+    assert [bridge.offline_pause(n) for n in (1, 2, 3, 4, 9)] == [60, 120, 240, 300, 300]
+
+
 def test_want_changes_stop_streams(br):
     br.set_accounts({"a1": {"provider": "hik", "api": "api.hik-connect.com", "session_id": "x"}})
     br.set_want([WANT, {**WANT, "target": "cam_ab_main", "sub": False}])

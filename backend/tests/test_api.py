@@ -105,6 +105,16 @@ def test_rtsp_templates():
     cam.rtsp_main = "rtsp://10.0.0.9/live"
     assert rtsp_url(cam, StreamQuality.sub) == "rtsp://admin:p%40ss%3Aword@10.0.0.9/live"
 
+    # go2rtc gets RTSP sources without their sound; pushed and other sources as they are.
+    from app.services.streams import PUSH_SOURCE, go2rtc_source
+    assert go2rtc_source(cam, StreamQuality.sub) == "rtsp://admin:p%40ss%3Aword@10.0.0.9/live#media=video"
+    dev.vendor = CameraVendor.cloud
+    assert go2rtc_source(cam, StreamQuality.sub) == PUSH_SOURCE
+    dev.vendor = CameraVendor.dvrip
+    cam.rtsp_main = ""
+    assert "#" not in go2rtc_source(cam, StreamQuality.sub)
+    dev.vendor = CameraVendor.dahua
+
     def t(vendor, ch=3, q=StreamQuality.main):
         return template_url(vendor, "h", 554, ch, q)
 

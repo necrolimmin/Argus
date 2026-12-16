@@ -11,6 +11,16 @@ export type Transport = "webrtc" | "mse";
 /** WebRTC: own addresses gathered and the offer sent; the server's answer; connected; video track. MSE: socket, header, data. */
 export type Stage = "ice" | "answer" | "connected" | "track" | "socket" | "init" | "data" | "frame";
 
+/** A picture that played and then dropped. */
+export interface StreamDrop {
+  /** Wall-clock time of the drop. */
+  at: number;
+  /** "stall": frames stopped; "connection", "closed": the link broke; else the server's code. */
+  reason: string;
+  /** How long the picture had played, in milliseconds. */
+  played: number;
+}
+
 export interface StreamTiming {
   key: string;
   name: string;
@@ -19,8 +29,9 @@ export interface StreamTiming {
   /** Attempts that failed before this one, e.g. WebRTC before MSE. */
   failed: number;
   stages: Partial<Record<Stage, number>>;
-  /** From the tile appearing to the first picture, over every attempt. */
+  /** From the tile appearing (or the last drop) to the picture, over every attempt. */
   total: number | null;
+  drops: StreamDrop[];
 }
 
 export function debugOn(): boolean {
@@ -45,16 +56,19 @@ function subscribe(listener: () => void) {
 export function streamTimer(cameraId: string, quality: string, name: string) {
   const on = debugOn();
   const key = `${cameraId}:${quality}`;
-  const mounted = performance.now();
-  let started = mounted;
+  // Where the wait for a picture is counted from: the tile appearing, then each drop.
+  let waitFrom = performance.now();
+  let started = waitFrom;
+  let liveAt: number | null = null;
   let failed = -1;
+  let drops: StreamDrop[] = [];
   return {
     /** A new attempt over this transport begins. */
     attempt(transport: Transport) {
       if (!on) return;
       started = performance.now();
       failed++;
-      timings.set(key, { key, name, quality, transport, failed, stages: {}, total: null });
+      timings.set(key, { key, name, quality, transport, failed, stages: {}, total: null, drops });
       changed();
     },
     mark(stage: Stage) {
@@ -62,11 +76,24 @@ export function streamTimer(cameraId: string, quality: string, name: string) {
       const t = timings.get(key);
       if (!t || t.stages[stage] !== undefined) return;
       const at = Math.round(performance.now() - started);
+      if (stage === "frame") liveAt = performance.now();
       timings.set(key, {
         ...t,
         stages: { ...t.stages, [stage]: at },
-        total: stage === "frame" ? Math.round(performance.now() - mounted) : t.total,
+        total: stage === "frame" ? Math.round(performance.now() - waitFrom) : t.total,
       });
+      changed();
+    },
+    /** The picture that was playing dropped; the next attempts measure the way back. */
+    dropped(reason: string) {
+      if (!on) return;
+      const now = performance.now();
+      drops = [...drops, { at: Date.now(), reason, played: liveAt === null ? 0 : Math.round(now - liveAt) }];
+      waitFrom = now;
+      failed = -1;
+      liveAt = null;
+      const t = timings.get(key);
+      if (t) timings.set(key, { ...t, drops });
       changed();
     },
     /** The tile went away. */

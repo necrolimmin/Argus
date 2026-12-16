@@ -57,6 +57,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("cloud-bridge")
 
 
+def offline_pause(refusals: int) -> int:
+    """Seconds before asking the relay again for a device it reported missing.
+
+    A device that is off stays off for a while; asking every minute for each
+    of them filled the account with refused requests. 1, 2, 4, then 5 minutes.
+    """
+    return min(60 * 2 ** max(refusals - 1, 0), 300)
+
+
 class StreamError(Exception):
     """state: offline | encrypted | failed | session"""
 
@@ -319,6 +328,7 @@ class Worker(threading.Thread):
 
     def run(self) -> None:
         backoff = 3
+        offline = 0  # refusals in a row: "the device is not there"
         while not self.stop.is_set():
             acc = self.bridge.account(self.want["account"])
             if acc is None:
@@ -339,7 +349,8 @@ class Worker(threading.Thread):
                     pause = 600
                 elif exc.state == "offline":
                     self._set("offline", str(exc))
-                    pause = 60
+                    offline += 1
+                    pause = offline_pause(offline)
                 else:
                     self._set("failed", str(exc))
                     pause = backoff
@@ -356,7 +367,7 @@ class Worker(threading.Thread):
                 pause = backoff
                 backoff = min(backoff * 2, 60)
             if self.had_video:
-                backoff = 3
+                backoff, offline = 3, 0
             self.stop.wait(pause)
         self._set("stopped")
 

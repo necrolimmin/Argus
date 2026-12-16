@@ -3055,6 +3055,37 @@ input[type="radio"],
   color: #b9c9cc;
 }
 
+/*
+ * A picture that dropped keeps its last frame on screen; this small label in
+ * the corner says it is being brought back, so the frame is not taken as live.
+ */
+.tile-reconnecting {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--scrim);
+  color: var(--on-video);
+  font-size: var(--fs-xs);
+  pointer-events: none;
+}
+
+.tile-reconnecting .spinner {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.stream-debug-drops {
+  color: var(--state-warn);
+  font-weight: 500;
+}
+
 .stream-debug {
   position: fixed;
   left: 16px;

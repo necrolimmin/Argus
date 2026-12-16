@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { intlLocale } from "../i18n";
+import { codeText } from "../lib/errors";
 import { isAdmin, useAuth } from "../lib/store";
 import {
   debugOn,
@@ -53,10 +54,18 @@ export function TileTiming({ cameraId, quality }: { cameraId: string; quality: s
   );
 }
 
+/** Why a picture dropped, in words. */
+function useDropReason() {
+  const { t } = useTranslation();
+  return (reason: string) =>
+    ["stall", "connection", "closed", "network", "decode"].includes(reason) ? t(`debug.dropWhy.${reason}`) : codeText(t, reason);
+}
+
 /** Every tile on the wall: when its picture came, slowest first, and a copy for a message. */
 export function StreamDebugPanel() {
   const { t } = useTranslation();
   const s = useSeconds();
+  const why = useDropReason();
   const timings = useStreamTimings();
   const [open, setOpen] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -81,7 +90,14 @@ export function StreamDebugPanel() {
       median: s(median),
       slowest: s(done[done.length - 1]),
     });
-    await navigator.clipboard.writeText([summary, head.join("\t"), ...lines.map((l) => l.join("\t"))].join("\n"));
+    const time = (at: number) => new Date(at).toLocaleTimeString(intlLocale());
+    const drops = rows
+      .flatMap((r) => r.drops.map((d) => ({ ...d, name: r.name })))
+      .sort((a, b) => a.at - b.at)
+      .map((d) => [time(d.at), d.name, why(d.reason), t("debug.played", { v: s(d.played) })].join("\t"));
+    const text = [summary, head.join("\t"), ...lines.map((l) => l.join("\t"))];
+    if (drops.length) text.push("", t("debug.dropsTitle", { n: drops.length }), ...drops);
+    await navigator.clipboard.writeText(text.join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -128,7 +144,18 @@ export function StreamDebugPanel() {
                   {r.transport === "webrtc" ? "WebRTC" : "MSE"}
                   {r.failed > 0 && " ⚠"}
                 </span>
-                <strong className="num">{r.total === null ? t("debug.waiting") : s(r.total)}</strong>
+                <strong className="num">
+                  {r.total === null ? t("debug.waiting") : s(r.total)}
+                  {r.drops.length > 0 && (
+                    <span
+                      className="stream-debug-drops"
+                      title={r.drops.map((d) => `${new Date(d.at).toLocaleTimeString(intlLocale())} ${why(d.reason)}`).join("\n")}
+                    >
+                      {" "}
+                      {t("debug.drops", { n: r.drops.length })}
+                    </span>
+                  )}
+                </strong>
                 <span className="num muted stream-debug-stages">
                   {stagesOf(r)
                     .map((st) => `${t(`debug.stages.${st}`)} ${s(r.stages[st])}`)

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Camera, Quality } from "../api/types";
 import { intlLocale } from "../i18n";
+import { codeText } from "../lib/errors";
 import { useCameraStream } from "../lib/webrtc";
 import { DirectionBadge } from "./DirectionBadge";
 import { TileTiming, useStreamDebug } from "./StreamDebug";
@@ -74,7 +75,11 @@ function TileBody({
   onRetry,
 }: TileProps & { onRetry: () => void }) {
   const { t } = useTranslation();
-  const { videoRef, state } = useCameraStream(camera.id, quality, camera.enabled, camera.name);
+  // The device answers but the video check found nothing on this channel: no hammering it.
+  const deadChannel = camera.online === true && camera.video_ok === false;
+  const { videoRef, state, reason } = useCameraStream(camera.id, quality, camera.enabled, camera.name, {
+    patient: deadChannel,
+  });
   const debug = useStreamDebug();
   const status = !camera.enabled ? "disabled" : state;
   const { since, waited } = useSince(status);
@@ -104,10 +109,22 @@ function TileBody({
           </span>
         </div>
       )}
+      {status === "reconnecting" && (
+        <div className="tile-reconnecting" role="status">
+          <span className="spinner" aria-hidden />
+          {t("cameras.reconnecting")}
+        </div>
+      )}
       {status === "offline" && (
         <div className="tile-state">
           <VideoOff size={20} aria-hidden />
-          <span>{t("cameras.offlineSince", { time: sinceTime })}</span>
+          <span>
+            {reason && reason !== "stream_unavailable"
+              ? codeText(t, reason)
+              : deadChannel
+                ? t("cameras.noVideoChannel")
+                : t("cameras.offlineSince", { time: sinceTime })}
+          </span>
           <button
             className="btn btn-sm tile-retry"
             onClick={(e) => {

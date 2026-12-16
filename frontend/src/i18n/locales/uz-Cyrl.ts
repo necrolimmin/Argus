@@ -134,6 +134,8 @@ const uzCyrl: Locale = {
     offlineFor: "{{dur}} алоқа йўқ",
     noVideo: "видео йўқ",
     noVideoHint: "Қурилма алоқада, лекин бу каналдан видео келмаяпти",
+    reconnecting: "Қайта уланмоқда…",
+    noVideoChannel: "Бу каналда видео йўқ. Бир-икки дақиқадан кейин яна текширамиз.",
   },
   events: {
     recognized: "Аниқланганлар",
@@ -942,6 +944,8 @@ const uzCyrl: Locale = {
     file_too_large: "Файл 10 MB дан катта.",
     recognizer_unavailable: "Аниқлаш хизмати жавоб бермаяпти. Сурат текширилмади — кейинроқ уриниб кўринг.",
     stream_unavailable: "Камерадан видео олиб бўлмади.",
+    cloud_offline: "Камера Hik-Connect / EZVIZ булутида тармоқда эмас.",
+    cloud_encrypted: "Видео шифрлаш ёқилган: Argus уни кўрсата олмайди. Иловада «Видео шифрлаш»ни ўчиринг.",
     event_already_linked: "Бу одам аллақачон ходим сифатида қўшилган.",
     validation: "Майдонларни тўлдирилишини текширинг.",
     unknown: "Нимадир нотўғри кетди ({{code}}).",
@@ -958,6 +962,10 @@ const uzCyrl: Locale = {
     camera: "Камера",
     transport: "Йўл",
     total: "Жами",
+    drops: "· узилишлар: {{n}}",
+    dropsTitle: "Узилишлар ({{n}}):",
+    played: "{{v}} кўрсатилди",
+    dropWhy: { stall: "тасвир қотиб қолди", connection: "уланиш узилди", closed: "сервер оқимни ёпди", network: "сервер билан алоқа йўқ", decode: "браузер кадрни кўрсата олмади" },
     stages: {
       ice: "манзиллар",
       answer: "жавоб",

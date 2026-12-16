@@ -92,6 +92,19 @@ def rtsp_url(cam: Camera, quality: StreamQuality) -> str:
     return template_url(dev.vendor, dev.host, dev.rtsp_port, cam.channel, quality, username, password)
 
 
+def go2rtc_source(cam: Camera, quality: StreamQuality) -> str:
+    """The address go2rtc pulls the stream from.
+
+    RTSP sources are asked for video only: nothing in Argus plays sound, and
+    leaving the audio track out removes a cause of broken streams (Hikvision
+    access terminals send audio that go2rtc at times loses its place in).
+    """
+    src = rtsp_url(cam, quality)
+    if src.startswith(("rtsp://", "rtsps://")) and src != PUSH_SOURCE and "#" not in src:
+        src += "#media=video"
+    return src
+
+
 def playable_quality(cam: Camera, quality: StreamQuality) -> StreamQuality:
     """The stream actually used for a camera.
 
@@ -142,7 +155,7 @@ class Go2rtc:
             name = stream_name(cam.id, q)
             await self.delete_stream(name)
             if cam.enabled:
-                await self.put_stream(name, rtsp_url(cam, q))
+                await self.put_stream(name, go2rtc_source(cam, q))
 
     async def unregister(self, camera_id) -> None:
         for q in StreamQuality:
@@ -191,7 +204,7 @@ class Go2rtc:
             await self.delete_stream(name)
         for name in wanted.keys() - existing:
             cam, q = wanted[name]
-            await self.put_stream(name, rtsp_url(cam, q))
+            await self.put_stream(name, go2rtc_source(cam, q))
 
 
 _go2rtc: Go2rtc | None = None

@@ -175,6 +175,9 @@ def want_list(cameras: list[Camera], now: float, watched: dict[str, float], live
         dev = cam.device
         if not cam.enabled or dev.cloud_account_id is None or not dev.serial:
             continue
+        # The cloud lists the device as off: asking its relay only collects refusals.
+        if dev.online is False:
+            continue
         names = [stream_name(cam.id, q) for q in StreamQuality]
         needed = cam.face_recognition or any(now - watched.get(n, 0) < idle or n in live for n in names)
         if needed:

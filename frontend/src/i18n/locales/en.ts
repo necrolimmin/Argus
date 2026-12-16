@@ -134,6 +134,8 @@ const en: Locale = {
     offlineFor: "offline for {{dur}}",
     noVideo: "no video",
     noVideoHint: "The device answers, but no video comes from this channel",
+    reconnecting: "Reconnecting…",
+    noVideoChannel: "No video on this channel. Checking again in a couple of minutes.",
   },
   events: {
     recognized: "Recognized",
@@ -942,6 +944,8 @@ const en: Locale = {
     file_too_large: "The file is larger than 10 MB.",
     recognizer_unavailable: "The recognition service is not responding. The photo was not checked; try again later.",
     stream_unavailable: "Could not get video from the camera.",
+    cloud_offline: "The camera is offline in the Hik-Connect / EZVIZ cloud.",
+    cloud_encrypted: "Video encryption is on: Argus cannot show it. Turn off “Video encryption” in the app.",
     event_already_linked: "This person has already been added as an employee.",
     validation: "Check the form fields.",
     unknown: "Something went wrong ({{code}}).",
@@ -958,6 +962,10 @@ const en: Locale = {
     camera: "Camera",
     transport: "Path",
     total: "Total",
+    drops: "· drops: {{n}}",
+    dropsTitle: "Drops ({{n}}):",
+    played: "played {{v}}",
+    dropWhy: { stall: "picture froze", connection: "connection dropped", closed: "server closed the stream", network: "server unreachable", decode: "browser could not show a frame" },
     stages: {
       ice: "addresses",
       answer: "answer",

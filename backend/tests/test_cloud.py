@@ -232,6 +232,23 @@ def test_bridge_gets_sessions_and_only_needed_streams(client, admin, tree, cloud
     assert info["bridge"] is True
     assert info["accounts"][0]["problems"][0]["state"] == "encrypted"
 
+    # The cloud lists the recorder as off: its streams are not asked for, and
+    # the page is told why at once instead of go2rtc failing on the placeholder.
+    from app.db import SessionLocal
+    from app.models import Device
+
+    async def turn_off():
+        async with SessionLocal() as db:
+            dev = await db.get(Device, uuid.UUID(made[0]["id"]))
+            dev.online = False
+            await db.commit()
+
+    client.portal.call(turn_off)
+    client.portal.call(cloud.sync_once)
+    assert bridge.want == []
+    r = client.post(f"/api/cameras/{cams[0]['id']}/webrtc", headers=admin, content="v=0")
+    assert r.status_code == 409 and r.json()["detail"] == "cloud_offline"
+
 
 def test_only_admins(client, admin, tree, cloud_fake):
     from tests.conftest import login

@@ -134,6 +134,8 @@ const uzLatn: Locale = {
     offlineFor: "{{dur}} aloqa yo‘q",
     noVideo: "video yo‘q",
     noVideoHint: "Qurilma aloqada, lekin bu kanaldan video kelmayapti",
+    reconnecting: "Qayta ulanmoqda…",
+    noVideoChannel: "Bu kanalda video yo‘q. Bir-ikki daqiqadan keyin yana tekshiramiz.",
   },
   events: {
     recognized: "Aniqlanganlar",
@@ -942,6 +944,8 @@ const uzLatn: Locale = {
     file_too_large: "Fayl 10 MB dan katta.",
     recognizer_unavailable: "Aniqlash xizmati javob bermayapti. Surat tekshirilmadi — keyinroq urinib koʻring.",
     stream_unavailable: "Kameradan video olib boʻlmadi.",
+    cloud_offline: "Kamera Hik-Connect / EZVIZ bulutida tarmoqda emas.",
+    cloud_encrypted: "Video shifrlash yoqilgan: Argus uni ko‘rsata olmaydi. Ilovada «Video shifrlash»ni o‘chiring.",
     event_already_linked: "Bu odam allaqachon xodim sifatida qoʻshilgan.",
     validation: "Maydonlarni toʻldirilishini tekshiring.",
     unknown: "Nimadir notoʻgʻri ketdi ({{code}}).",
@@ -958,6 +962,10 @@ const uzLatn: Locale = {
     camera: "Kamera",
     transport: "Yoʻl",
     total: "Jami",
+    drops: "· uzilishlar: {{n}}",
+    dropsTitle: "Uzilishlar ({{n}}):",
+    played: "{{v}} ko‘rsatildi",
+    dropWhy: { stall: "tasvir qotib qoldi", connection: "ulanish uzildi", closed: "server oqimni yopdi", network: "server bilan aloqa yo‘q", decode: "brauzer kadrni ko‘rsata olmadi" },
     stages: {
       ice: "manzillar",
       answer: "javob",
