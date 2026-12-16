@@ -132,6 +132,8 @@ const uzCyrl: Locale = {
     fullscreenHint: "Тўлиқ экран учун икки марта босинг",
     offline: "алоқа йўқ",
     offlineFor: "{{dur}} алоқа йўқ",
+    noVideo: "видео йўқ",
+    noVideoHint: "Қурилма алоқада, лекин бу каналдан видео келмаяпти",
   },
   events: {
     recognized: "Аниқланганлар",

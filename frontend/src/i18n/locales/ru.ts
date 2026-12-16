@@ -130,6 +130,8 @@ const ru = {
     fullscreenHint: "Двойной клик — на весь экран",
     offline: "нет связи",
     offlineFor: "нет связи {{dur}}",
+    noVideo: "нет видео",
+    noVideoHint: "Устройство на связи, но видео с этого канала не идёт",
   },
   events: {
     recognized: "Опознанные",

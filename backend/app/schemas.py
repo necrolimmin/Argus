@@ -196,6 +196,8 @@ class CameraOut(ORM):
     # The device's state, as the status job last saw it; None until checked.
     online: bool | None = None
     last_seen_at: datetime | None = None
+    # Whether video came from the channel at the last check; None until checked.
+    video_ok: bool | None = None
 
 
 # --- activity -------------------------------------------------------------

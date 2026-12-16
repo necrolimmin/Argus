@@ -31,6 +31,7 @@
   --state-online: #4fc587;
   --state-offline: #f0655d;
   --state-unknown: #8aa0a5;
+  --state-warn: #f29b4b; /* answers, but something is missing */
   --danger: #f0655d;
   --danger-ink: #ffffff;
   --video: #000000;
@@ -68,6 +69,7 @@
   --state-online: #24865a;
   --state-offline: #c0392b;
   --state-unknown: #7e9196;
+  --state-warn: #b25f14;
   --danger: #c0392b;
   --video-idle: #151d20;
   --overlay: rgba(12, 26, 31, 0.42);

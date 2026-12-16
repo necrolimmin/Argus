@@ -35,7 +35,7 @@ from app.schemas import (
     ProbeOut,
 )
 from app.security import decrypt_secret, encrypt_secret
-from app.services import cloud, isup
+from app.services import cloud, isup, video_check
 from app.services.cloud_api import CloudError
 from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
@@ -159,6 +159,8 @@ async def _check_folders(session, channels: list[ChannelIn], unit_id: uuid.UUID,
 async def _register_all(dev: Device) -> None:
     for cam in dev.cameras:
         await safe_register(cam)
+    # Address or login may have changed: whether video comes is checked again soon.
+    video_check.soon(c.id for c in dev.cameras)
 
 
 def _set_credentials(dev: Device, credential_id, username: str, password: str, keep_password: bool) -> None:

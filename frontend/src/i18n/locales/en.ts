@@ -132,6 +132,8 @@ const en: Locale = {
     fullscreenHint: "Double-click for full screen",
     offline: "offline",
     offlineFor: "offline for {{dur}}",
+    noVideo: "no video",
+    noVideoHint: "The device answers, but no video comes from this channel",
   },
   events: {
     recognized: "Recognized",

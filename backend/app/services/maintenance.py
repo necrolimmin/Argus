@@ -13,6 +13,7 @@ from app.services import cloud, isup
 from app.services import outages
 from app.services.device_status import refresh_status
 from app.services.media import media_root
+from app.services.video_check import check_videos
 from app.services.streams import go2rtc
 
 log = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ def start_background_jobs() -> list[asyncio.Task]:
     return [
         asyncio.create_task(_every(60, _sync_streams, "go2rtc sync")),
         asyncio.create_task(_every(60, refresh_status, "device status")),
+        asyncio.create_task(_every(60, check_videos, "video check")),
         asyncio.create_task(_every(6 * 60 * 60, purge_old_events, "retention")),
         *([asyncio.create_task(isup.run())] if isup.enabled() else []),
         asyncio.create_task(cloud.run()),

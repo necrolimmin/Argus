@@ -132,6 +132,8 @@ const uzLatn: Locale = {
     fullscreenHint: "Toʻliq ekran uchun ikki marta bosing",
     offline: "aloqa yo‘q",
     offlineFor: "{{dur}} aloqa yo‘q",
+    noVideo: "video yo‘q",
+    noVideoHint: "Qurilma aloqada, lekin bu kanaldan video kelmayapti",
   },
   events: {
     recognized: "Aniqlanganlar",

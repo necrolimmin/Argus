@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import { keys, useCameras, useFolders, useUnits } from "../api/queries";
 import type { Camera, Folder } from "../api/types";
 import { GroupCheck } from "../components/CameraAccess";
-import { byStateThenName, CameraTree } from "../components/CameraTree";
+import { byStateThenName, CameraTree, cameraState } from "../components/CameraTree";
 import { DeleteFolder, FolderCamerasModal, FolderModal } from "../components/FolderModals";
 import { CameraTile, ChannelTag, FullscreenCamera } from "../components/CameraTile";
 import { StreamDebugPanel, useStreamDebug } from "../components/StreamDebug";
@@ -297,8 +297,7 @@ export function CamerasPage() {
 
   const renderCamera = (c: Camera) => {
     const dev = deviceById.get(c.device_id);
-    // Reachable, out of reach, not checked yet, or switched off here.
-    const state = !c.enabled ? "off" : c.online === null ? "unknown" : c.online ? "online" : "offline";
+    const state = cameraState(c);
     const away = state === "offline" && c.last_seen_at ? Date.now() - new Date(c.last_seen_at).getTime() : null;
     const stateTip =
       state === "off"
@@ -307,7 +306,9 @@ export function CamerasPage() {
           ? t("devices.status.unknown")
           : state === "online"
             ? t("devices.status.online")
-            : c.last_seen_at && away !== null
+            : state === "novideo"
+              ? t("cameras.noVideoHint")
+              : c.last_seen_at && away !== null
               ? t("activity.tipOffline", { time: seenAt(c.last_seen_at), dur: shortDur(away) })
               : t("devices.status.offline");
     const where = dev ? `${dev.name} · ${dev.host}` : viewer ? null : `${unitNames.get(c.org_unit_id)} · ${t("cameras.channelNo", { n: c.channel })}`;
@@ -332,12 +333,13 @@ export function CamerasPage() {
             {recorders.has(c.device_id) && <ChannelTag channel={c.channel} />}
             <span className="cam-item-name">{c.name}</span>
           </span>
-          {(where || state === "offline") && (
+          {(where || state === "offline" || state === "novideo") && (
             <span className={`cam-item-unit${dev ? " num" : ""}`} title={stateTip}>
               {state === "offline" && (
                 <span className="cam-away">{away !== null ? t("cameras.offlineFor", { dur: shortDur(away) }) : t("cameras.offline")}</span>
               )}
-              {state === "offline" && where && " · "}
+              {state === "novideo" && <span className="cam-nopic">{t("cameras.noVideo")}</span>}
+              {(state === "offline" || state === "novideo") && where && " · "}
               {where}
             </span>
           )}

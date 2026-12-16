@@ -365,6 +365,13 @@ class Camera(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # Set when "refresh channels" no longer finds this channel on the recorder.
     missing: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Whether go2rtc got video from the channel at the last check
+    # (services/video_check.py); None until checked. A recorder can answer
+    # while a camera behind it is dead, so this is apart from Device.online.
+    video_ok: Mapped[bool | None] = mapped_column(Boolean)
+    video_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Failed checks in a row; the next check waits longer after each.
+    video_fails: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow

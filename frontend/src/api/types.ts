@@ -219,9 +219,11 @@ export interface Camera {
   /** Its device's state at the last check (once a minute); null until checked. */
   online: boolean | null;
   last_seen_at: string | null;
+  /** Whether video came from the channel at the last check (every few minutes); null until checked. */
+  video_ok: boolean | null;
 }
 
-export type CameraSettings = Omit<Camera, "id" | "device_id" | "channel" | "missing" | "online" | "last_seen_at">;
+export type CameraSettings = Omit<Camera, "id" | "device_id" | "channel" | "missing" | "online" | "last_seen_at" | "video_ok">;
 
 export interface Device {
   id: string;

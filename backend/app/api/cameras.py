@@ -12,7 +12,7 @@ from app.db import SessionLocal
 from app.deps import AdminUser, CurrentUser, Session, can_watch, scope_path, user_from_token, viewer_cameras
 from app.models import Camera, CameraVendor, OrgUnit, StreamQuality, User, UserRole
 from app.schemas import CameraOut, CameraUpdate
-from app.services import cloud, isup
+from app.services import cloud, isup, video_check
 from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
 from app.services.outages import aware
@@ -124,6 +124,7 @@ async def update_camera(camera_id: uuid.UUID, body: CameraUpdate, user: AdminUse
     cam = await session.get(Camera, cam.id, populate_existing=True)
     if streams_changed:
         await safe_register(cam)
+        video_check.soon([cam.id])
     return _out(cam, user)
 
 

@@ -906,7 +906,8 @@ input[type="radio"],
  * Whether a camera answers, ahead of its name. A reachable camera has a lit
  * dot with a soft halo; one out of reach only an outline, its name dimmed and
  * how long it has been away under it, so a list with dead cameras stays calm.
- * Not checked yet is a grey outline, switched off a short grey dash.
+ * A device that answers while this channel gives no picture is a half-lit
+ * amber dot. Not checked yet is a grey outline, switched off a short grey dash.
  */
 .cam-live {
   flex: none;
@@ -925,6 +926,12 @@ input[type="radio"],
   box-shadow: inset 0 0 0 1.5px var(--state-offline);
 }
 
+/* The device answers but this channel gives no picture: amber, half lit. */
+.cam-live.novideo {
+  box-shadow: inset 0 0 0 1.5px var(--state-warn);
+  background: linear-gradient(to top, var(--state-warn) 50%, transparent 50%);
+}
+
 .cam-live.unknown {
   box-shadow: inset 0 0 0 1.5px var(--state-unknown);
 }
@@ -936,12 +943,17 @@ input[type="radio"],
 }
 
 .cam-offline .cam-item-name,
+.cam-novideo .cam-item-name,
 .cam-off .cam-item-name {
   color: var(--text-2);
 }
 
 .cam-away {
   color: color-mix(in srgb, var(--state-offline) 70%, var(--text-2));
+}
+
+.cam-nopic {
+  color: color-mix(in srgb, var(--state-warn) 80%, var(--text-2));
 }
 
 /* Rename without leaving the wall: shown for the row under the pointer or with focus. */

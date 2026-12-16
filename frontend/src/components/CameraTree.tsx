@@ -19,10 +19,24 @@ function loadClosed(): Set<string> {
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
-// Cameras that answer come first, then those not checked yet, those out of
-// reach, and last the ones switched off; by name within each.
-const stateRank = (c: Camera) => (!c.enabled ? 3 : c.online === null ? 1 : c.online ? 0 : 2);
-export const byStateThenName = (a: Camera, b: Camera) => stateRank(a) - stateRank(b) || byName(a, b);
+export type CameraState = "online" | "unknown" | "novideo" | "offline" | "off";
+
+/**
+ * What the list says about a camera: switched off here, its device out of
+ * reach, the device answering but no video from this channel, not checked
+ * yet, or working.
+ */
+export function cameraState(c: Camera): CameraState {
+  if (!c.enabled) return "off";
+  if (c.online === null) return "unknown";
+  if (!c.online) return "offline";
+  return c.video_ok === false ? "novideo" : "online";
+}
+
+// Working cameras come first, then those not checked yet, those without
+// video, those out of reach, and last the ones switched off; by name within each.
+const RANK: Record<CameraState, number> = { online: 0, unknown: 1, novideo: 2, offline: 3, off: 4 };
+export const byStateThenName = (a: Camera, b: Camera) => RANK[cameraState(a)] - RANK[cameraState(b)] || byName(a, b);
 
 interface Props {
   /** The cameras to lay out: a unit with everything below it, or a viewer's own. */

@@ -23,13 +23,13 @@ import asyncio
 import statistics
 import time
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Camera, CameraVendor, StreamQuality
+from app.services.rtsp_client import Rtsp, video_track
 from app.services.streams import go2rtc, playable_quality, stream_name
 
 PUSHED = (CameraVendor.isup, CameraVendor.cloud)
@@ -59,74 +59,6 @@ class Reading:
     @property
     def fps(self) -> float | None:
         return (self.frames - 1) / self.span if self.frames > 1 and self.span > 0 else None
-
-
-class Rtsp:
-    """Just enough RTSP to play one video track over TCP."""
-
-    def __init__(self, url: str):
-        parts = urlsplit(url)
-        self.host, self.port = parts.hostname or "localhost", parts.port or 554
-        self.cseq = 0
-        self.reader: asyncio.StreamReader | None = None
-        self.writer: asyncio.StreamWriter | None = None
-
-    async def open(self) -> None:
-        self.reader, self.writer = await asyncio.wait_for(asyncio.open_connection(self.host, self.port), 5)
-
-    async def request(self, method: str, url: str, headers: dict[str, str]) -> tuple[int, dict[str, str], bytes]:
-        self.cseq += 1
-        lines = [f"{method} {url} RTSP/1.0", f"CSeq: {self.cseq}", "User-Agent: argus-measure"]
-        lines += [f"{k}: {v}" for k, v in headers.items()]
-        self.writer.write(("\r\n".join(lines) + "\r\n\r\n").encode())
-        await self.writer.drain()
-        while True:
-            first = await self.reader.readexactly(1)
-            if first == b"$":  # media that came before the answer
-                head = await self.reader.readexactly(3)
-                await self.reader.readexactly(int.from_bytes(head[1:], "big"))
-                continue
-            status_line = (first + await self.reader.readline()).decode("latin-1")
-            if status_line.startswith("RTSP/"):
-                break
-        found: dict[str, str] = {}
-        while line := (await self.reader.readline()).decode("latin-1").strip():
-            key, _, value = line.partition(":")
-            found[key.strip().lower()] = value.strip()
-        size = int(found.get("content-length", "0") or 0)
-        body = await self.reader.readexactly(size) if size else b""
-        return int(status_line.split()[1]), found, body
-
-    async def packet(self) -> tuple[int, bytes]:
-        while True:
-            first = await self.reader.readexactly(1)
-            if first == b"$":
-                head = await self.reader.readexactly(3)
-                return head[0], await self.reader.readexactly(int.from_bytes(head[1:], "big"))
-            await self.reader.readline()  # a stray text message
-
-    def close(self) -> None:
-        if self.writer:
-            self.writer.close()
-
-
-def video_track(sdp: str, base: str) -> tuple[str, str]:
-    """The video codec and the address to SETUP it."""
-    codec = control = ""
-    video = False
-    for raw in sdp.splitlines():
-        line = raw.strip()
-        if line.startswith("m="):
-            video = line.startswith("m=video")
-        elif video and line.startswith("a=rtpmap:") and not codec:
-            codec = line.split()[1].split("/")[0].upper()
-        elif video and line.startswith("a=control:") and not control:
-            control = line[len("a=control:"):]
-    if not control:
-        return codec, ""
-    if control.startswith("rtsp://"):
-        return codec, control
-    return codec, base.rstrip("/") + "/" + control
 
 
 def _h264_key(nal_type: int) -> bool:
@@ -180,7 +112,7 @@ async def read(url: str, seconds: float, keys_needed: int, on_key: asyncio.Event
         await rtsp.open()
         status, headers, body = await asyncio.wait_for(rtsp.request("DESCRIBE", url, {"Accept": "application/sdp"}), 25)
         if status != 200:
-            res.error = "go2rtc не знает этот поток" if status == 404 else f"go2rtc ответил {status}"
+            res.error = "go2rtc не получил видео от камеры" if status == 404 else f"go2rtc ответил {status}"
             return res
         res.describe = time.monotonic() - t0
         res.codec, track = video_track(body.decode("utf-8", "replace"), headers.get("content-base") or url)
