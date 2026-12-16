@@ -130,6 +130,8 @@ const uzLatn: Locale = {
     disabled: "Kamera oʻchirilgan",
     face: "Yuzni aniqlash",
     fullscreenHint: "Toʻliq ekran uchun ikki marta bosing",
+    offline: "aloqa yo‘q",
+    offlineFor: "{{dur}} aloqa yo‘q",
   },
   events: {
     recognized: "Aniqlanganlar",

@@ -15,6 +15,7 @@ from app.schemas import CameraOut, CameraUpdate
 from app.services import cloud, isup
 from app.services.folders import folder_of_unit
 from app.services.org import get_unit_in_scope
+from app.services.outages import aware
 from app.services.streams import (
     Go2rtcError,
     go2rtc,
@@ -31,6 +32,9 @@ router = APIRouter(prefix="/cameras", tags=["cameras"])
 
 def _out(cam: Camera, user: User) -> CameraOut:
     out = CameraOut.model_validate(cam)
+    # A camera is reachable when its device is: the status job checks devices.
+    out.online = cam.device.online
+    out.last_seen_at = aware(cam.device.last_seen_at) if cam.device.last_seen_at else None
     if user.role != UserRole.admin:
         # A raw stream link may carry the device's login; only admins need it.
         out.rtsp_main = out.rtsp_sub = ""

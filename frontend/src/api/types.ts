@@ -216,9 +216,12 @@ export interface Camera {
   recognition_stream: Quality;
   enabled: boolean;
   missing: boolean;
+  /** Its device's state at the last check (once a minute); null until checked. */
+  online: boolean | null;
+  last_seen_at: string | null;
 }
 
-export type CameraSettings = Omit<Camera, "id" | "device_id" | "channel" | "missing">;
+export type CameraSettings = Omit<Camera, "id" | "device_id" | "channel" | "missing" | "online" | "last_seen_at">;
 
 export interface Device {
   id: string;

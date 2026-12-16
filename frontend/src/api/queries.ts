@@ -29,6 +29,8 @@ export function useCameras(unitId: string | null, enabled = true) {
     queryFn: () => api.cameras({ org_unit_id: unitId }),
     enabled,
     staleTime: 30_000,
+    // Devices are checked once a minute; the list follows, so its state dots stay current.
+    refetchInterval: 60_000,
   });
 }
 

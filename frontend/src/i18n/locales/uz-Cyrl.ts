@@ -130,6 +130,8 @@ const uzCyrl: Locale = {
     disabled: "Камера ўчирилган",
     face: "Юзни аниқлаш",
     fullscreenHint: "Тўлиқ экран учун икки марта босинг",
+    offline: "алоқа йўқ",
+    offlineFor: "{{dur}} алоқа йўқ",
   },
   events: {
     recognized: "Аниқланганлар",

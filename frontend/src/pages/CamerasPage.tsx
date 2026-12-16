@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import { keys, useCameras, useFolders, useUnits } from "../api/queries";
 import type { Camera, Folder } from "../api/types";
 import { GroupCheck } from "../components/CameraAccess";
-import { CameraTree } from "../components/CameraTree";
+import { byStateThenName, CameraTree } from "../components/CameraTree";
 import { DeleteFolder, FolderCamerasModal, FolderModal } from "../components/FolderModals";
 import { CameraTile, ChannelTag, FullscreenCamera } from "../components/CameraTile";
 import { StreamDebugPanel, useStreamDebug } from "../components/StreamDebug";
@@ -110,7 +110,7 @@ function useBigScreen() {
 }
 
 export function CamerasPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const wall = useWall();
   const { data: units = [], isPending: unitsLoading } = useUnits();
   const unitList = useCameras(wall.unitId, wall.unitId !== null);
@@ -201,7 +201,7 @@ export function CamerasPage() {
   const listed = useMemo(() => {
     const q = query.trim().toLowerCase();
     const cams = (viewer ? all.data : unitList.data) ?? [];
-    return q ? cams.filter((c) => c.name.toLowerCase().includes(q)) : cams;
+    return (q ? cams.filter((c) => c.name.toLowerCase().includes(q)) : [...cams]).sort(byStateThenName);
   }, [viewer, all.data, unitList.data, query]);
 
   const selected = compact(wall.cameraIds)
@@ -282,12 +282,39 @@ export function CamerasPage() {
     },
   });
 
+  // How long a camera has been out of reach, in its largest unit: "2 ч", "3 д".
+  const shortDur = (ms: number) => {
+    const m = Math.max(1, Math.round(ms / 60_000));
+    if (m >= 1440) return t("activity.durDays", { n: Math.floor(m / 1440) });
+    if (m >= 60) return t("activity.durHours", { n: Math.floor(m / 60) });
+    return t("activity.durMinutes", { n: m });
+  };
+  const seenAt = (iso: string) => {
+    const d = new Date(iso);
+    const today = d.toDateString() === new Date().toDateString();
+    return d.toLocaleString(i18n.language, today ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+
   const renderCamera = (c: Camera) => {
     const dev = deviceById.get(c.device_id);
+    // Reachable, out of reach, not checked yet, or switched off here.
+    const state = !c.enabled ? "off" : c.online === null ? "unknown" : c.online ? "online" : "offline";
+    const away = state === "offline" && c.last_seen_at ? Date.now() - new Date(c.last_seen_at).getTime() : null;
+    const stateTip =
+      state === "off"
+        ? t("cameras.disabled")
+        : state === "unknown"
+          ? t("devices.status.unknown")
+          : state === "online"
+            ? t("devices.status.online")
+            : c.last_seen_at && away !== null
+              ? t("activity.tipOffline", { time: seenAt(c.last_seen_at), dur: shortDur(away) })
+              : t("devices.status.offline");
+    const where = dev ? `${dev.name} · ${dev.host}` : viewer ? null : `${unitNames.get(c.org_unit_id)} · ${t("cameras.channelNo", { n: c.channel })}`;
     return (
       <label
         key={c.id}
-        className={`cam-item${wall.cameraIds.includes(c.id) ? " on" : ""}`}
+        className={`cam-item cam-${state}${wall.cameraIds.includes(c.id) ? " on" : ""}`}
         draggable
         onDragStart={(e) => {
           e.dataTransfer.setData(CAMERA, c.id);
@@ -301,16 +328,17 @@ export function CamerasPage() {
         />
         <span className="cam-item-text">
           <span className="cam-item-line">
+            <span className={`cam-live ${state}`} role="img" aria-label={stateTip} title={stateTip} />
             {recorders.has(c.device_id) && <ChannelTag channel={c.channel} />}
             <span className="cam-item-name">{c.name}</span>
           </span>
-          {dev ? (
-            <span className="cam-item-unit num">
-              {dev.name} · {dev.host}
-            </span>
-          ) : viewer ? null : (
-            <span className="cam-item-unit">
-              {unitNames.get(c.org_unit_id)} · {t("cameras.channelNo", { n: c.channel })}
+          {(where || state === "offline") && (
+            <span className={`cam-item-unit${dev ? " num" : ""}`} title={stateTip}>
+              {state === "offline" && (
+                <span className="cam-away">{away !== null ? t("cameras.offlineFor", { dur: shortDur(away) }) : t("cameras.offline")}</span>
+              )}
+              {state === "offline" && where && " · "}
+              {where}
             </span>
           )}
         </span>

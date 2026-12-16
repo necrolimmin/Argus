@@ -128,6 +128,8 @@ const ru = {
     disabled: "Камера отключена",
     face: "Распознавание лиц",
     fullscreenHint: "Двойной клик — на весь экран",
+    offline: "нет связи",
+    offlineFor: "нет связи {{dur}}",
   },
   events: {
     recognized: "Опознанные",

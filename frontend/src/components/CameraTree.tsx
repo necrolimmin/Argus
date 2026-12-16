@@ -19,6 +19,11 @@ function loadClosed(): Set<string> {
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
+// Cameras that answer come first, then those not checked yet, those out of
+// reach, and last the ones switched off; by name within each.
+const stateRank = (c: Camera) => (!c.enabled ? 3 : c.online === null ? 1 : c.online ? 0 : 2);
+export const byStateThenName = (a: Camera, b: Camera) => stateRank(a) - stateRank(b) || byName(a, b);
+
 interface Props {
   /** The cameras to lay out: a unit with everything below it, or a viewer's own. */
   cameras: Camera[];
@@ -104,8 +109,8 @@ export function CameraTree(props: Props) {
       return ids;
     };
     if (rootUnitId) walk(rootUnitId);
-    inFolder.forEach((list) => list.sort(byName));
-    loose.forEach((list) => list.sort(byName));
+    inFolder.forEach((list) => list.sort(byStateThenName));
+    loose.forEach((list) => list.sort(byStateThenName));
     return { inFolder, loose, roots, deep, children, unitDeep, unitFolders };
   }, [cameras, folders, units, rootUnitId]);
 

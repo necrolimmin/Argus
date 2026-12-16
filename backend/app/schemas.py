@@ -193,6 +193,9 @@ class CameraOut(ORM):
     recognition_stream: StreamQuality
     enabled: bool
     missing: bool
+    # The device's state, as the status job last saw it; None until checked.
+    online: bool | None = None
+    last_seen_at: datetime | None = None
 
 
 # --- activity -------------------------------------------------------------

@@ -130,6 +130,8 @@ const en: Locale = {
     disabled: "Camera is turned off",
     face: "Face recognition",
     fullscreenHint: "Double-click for full screen",
+    offline: "offline",
+    offlineFor: "offline for {{dur}}",
   },
   events: {
     recognized: "Recognized",

@@ -157,3 +157,15 @@ def test_one_camera_follows_the_scope_and_hides_the_address(client, admin, tree)
     assert client.get(f"/api/activity/cameras/{theirs['id']}", headers=oper).status_code == 404
     eye = login(client, "eye", "secret1")
     assert client.get(f"/api/activity/cameras/{mine['id']}", headers=eye).status_code == 403
+
+
+def test_camera_list_carries_its_device_state(client, admin, tree):
+    cam = add_camera(client, admin, tree["section"]["id"], "Gate")
+    listed = {c["id"]: c for c in client.get("/api/cameras", headers=admin).json()}
+    assert listed[cam["id"]]["online"] is None
+
+    seen = datetime.now(timezone.utc) - timedelta(hours=2)
+    check(client, cam["device_id"], False, seen + timedelta(hours=1), seen=seen)
+    listed = {c["id"]: c for c in client.get("/api/cameras", headers=admin).json()}
+    assert listed[cam["id"]]["online"] is False
+    assert datetime.fromisoformat(listed[cam["id"]]["last_seen_at"]) == seen
