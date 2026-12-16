@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FolderPlus, Footprints, Pencil, ScanFace, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderPlus, Footprints, Maximize, Pencil, ScanFace, Search } from "lucide-react";
 import { type CSSProperties, type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -20,9 +20,13 @@ import { codeText, errorText } from "../lib/errors";
 import { isAdmin, isViewer, type Layout, useAuth, useUi, useWall } from "../lib/store";
 import { unitPath } from "../lib/tree";
 import { CameraModal } from "./CameraModal";
-import { AUTO_MAX, bento, bentoCells, bestFit, compact, place, swap } from "../lib/wall";
+import { AUTO_MAX, bento, bentoCells, bestFit, compact, largestFit, place, swap } from "../lib/wall";
 
-const LAYOUTS: Exclude<Layout, "auto">[] = [1, 4, 9, 16];
+const LAYOUTS: Exclude<Layout, "auto" | "all">[] = [1, 4, 9, 16];
+// Gap between cells, as in .grid.
+const GAP = 4;
+// Above this many live pictures an ordinary computer starts to struggle.
+const MANY = 36;
 // What is being dragged onto a cell: another cell, or a camera from the list.
 const SLOT = "application/x-argus-slot";
 const CAMERA = "application/x-argus-camera";
@@ -36,6 +40,73 @@ function GridIcon({ n }: { n: number }) {
       ))}
     </span>
   );
+}
+
+/**
+ * The wall alone on the whole screen, for a big monitor: menus hidden, the
+ * display kept awake, the pointer hidden when it does not move. Esc leaves.
+ */
+function useBigScreen() {
+  const ref = useRef<HTMLElement>(null);
+  const [on, setOn] = useState(false);
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    const changed = () => setOn(document.fullscreenElement !== null && document.fullscreenElement === ref.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  // Keep the screen awake while the wall is up; ask again when the tab comes back.
+  useEffect(() => {
+    if (!on || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    const take = async () => {
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (gone) next.release();
+        else lock = next;
+      } catch {
+        // Refused (battery saver, no focus): the screen may dim, the wall still works.
+      }
+    };
+    const back = () => document.visibilityState === "visible" && take();
+    take();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", back);
+      lock?.release();
+    };
+  }, [on]);
+
+  // The pointer disappears after a few still seconds and comes back when moved.
+  useEffect(() => {
+    if (!on) {
+      setIdle(false);
+      return;
+    }
+    let timer = setTimeout(() => setIdle(true), 3000);
+    const moved = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), 3000);
+    };
+    window.addEventListener("mousemove", moved);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("mousemove", moved);
+    };
+  }, [on]);
+
+  return {
+    ref,
+    on,
+    idle,
+    supported: typeof document !== "undefined" && document.fullscreenEnabled,
+    enter: () => ref.current?.requestFullscreen().catch(() => {}),
+  };
 }
 
 export function CamerasPage() {
@@ -58,6 +129,7 @@ export function CamerasPage() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const bigScreen = useBigScreen();
   const user = useAuth((s) => s.user);
   // Where the seconds go before a picture shows: admins, with ?debug in the address.
   const streamDebug = useStreamDebug();
@@ -140,21 +212,33 @@ export function CamerasPage() {
   // Automatic mode packs the cameras and sizes the grid to their number;
   // a fixed grid keeps each camera in the cell it was put in, gaps included.
   const auto = wall.layout === "auto";
-  const slots = auto ? compact(wall.cameraIds) : wall.cameraIds;
+  // Every camera at once, for a big screen: one page, the grid fitted to the space.
+  const everything = wall.layout === "all";
+  const fixed = typeof wall.layout === "number" ? wall.layout : null;
+  const slots = auto || everything ? compact(wall.cameraIds) : wall.cameraIds;
   // Automatic mode is a bento: the first camera is featured large and the
   // others sit around it. Drag a camera onto the big cell to feature it.
   const layoutAuto = bento(Math.min(Math.max(slots.length, 1), AUTO_MAX));
-  const perPage = wall.layout === "auto" ? bentoCells(layoutAuto) : wall.layout;
+  const perPage = fixed ?? (everything ? Math.max(slots.length, 1) : bentoCells(layoutAuto));
   // Up to four cameras the automatic grid is chosen for the space the wall
   // really has, so two cameras stack on a wide screen instead of leaving bands.
   const fit = auto && slots.length <= 4 && wallSize ? bestFit(Math.max(slots.length, 1), wallSize.w, wallSize.h, 4) : null;
-  const grid = fit
-    ? { ...fit, feature: { cols: 1, rows: 1 } }
-    : auto
-      ? layoutAuto
-      : { cols: Math.sqrt(perPage), rows: Math.sqrt(perPage), feature: { cols: 1, rows: 1 } };
+  const grid = everything
+    ? {
+        ...(wallSize
+          ? largestFit(perPage, wallSize.w, wallSize.h, GAP)
+          : { cols: Math.ceil(Math.sqrt(perPage)), rows: Math.ceil(perPage / Math.ceil(Math.sqrt(perPage))) }),
+        feature: { cols: 1, rows: 1 },
+      }
+    : fit
+      ? { ...fit, feature: { cols: 1, rows: 1 } }
+      : auto
+        ? layoutAuto
+        : { cols: Math.sqrt(perPage), rows: Math.sqrt(perPage), feature: { cols: 1, rows: 1 } };
+  // Small cells get smaller labels, so the names do not cover the picture.
+  const dense = grid.cols >= 6;
   const featured = grid.feature.cols * grid.feature.rows > 1;
-  const cellCount = perPage;
+  const cellCount = everything ? grid.cols * grid.rows : perPage;
   const pages = Math.max(1, Math.ceil(slots.length / perPage));
   const page = Math.min(wall.page, pages - 1);
   const first = page * perPage;
@@ -352,7 +436,7 @@ export function CamerasPage() {
         </section>
       </aside>
 
-      <section className="wall">
+      <section className={`wall${bigScreen.on ? " big-screen" : ""}${bigScreen.idle ? " idle" : ""}`} ref={bigScreen.ref}>
         <div className="wall-toolbar">
           <div className="wall-title">
             <h1>{t("nav.cameras")}</h1>
@@ -389,6 +473,17 @@ export function CamerasPage() {
               </button>
             </div>
           )}
+          {everything && selected.length > MANY && (
+            <span className="wall-many" title={t("cameras.manyHint")}>
+              {t("cameras.many")}
+            </span>
+          )}
+          {everything && selected.length > 0 && bigScreen.supported && (
+            <button className="btn btn-sm" onClick={bigScreen.enter} title={t("cameras.bigScreenHint")}>
+              <Maximize size={15} aria-hidden />
+              {t("cameras.bigScreen")}
+            </button>
+          )}
           <div className="segmented" role="group" aria-label={t("cameras.layout")}>
             <button aria-pressed={auto} onClick={() => wall.setLayout("auto")} title={t("cameras.autoHint")}>
               {t("cameras.auto")}
@@ -403,6 +498,9 @@ export function CamerasPage() {
                 <GridIcon n={n} />
               </button>
             ))}
+            <button aria-pressed={everything} onClick={() => wall.setLayout("all")} title={t("cameras.allHint")}>
+              {t("cameras.all")}
+            </button>
           </div>
         </div>
 
@@ -423,7 +521,7 @@ export function CamerasPage() {
             </div>
           ) : (
             <div
-              className="grid"
+              className={`grid${dense ? " dense" : ""}`}
               style={
                 {
                   gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))`,
@@ -442,7 +540,8 @@ export function CamerasPage() {
                     featured={featured && i === 0}
                     channelTag={recorders.has(c.device_id)}
                     style={cellStyle(i)}
-                    onOpen={() => setFullscreen(c)}
+                    // On the big screen nothing opens over the wall: it would not show there.
+                    onOpen={bigScreen.on ? undefined : () => setFullscreen(c)}
                     dropTarget={dropTarget === i}
                     onDragStart={(e) => {
                       e.dataTransfer.setData(SLOT, String(first + i));

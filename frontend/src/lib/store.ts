@@ -5,7 +5,8 @@ import { load, save } from "./storage";
 import { add, compact, remove, type Slots, trim } from "./wall";
 
 type Theme = "dark" | "light";
-export type Layout = "auto" | 1 | 4 | 9 | 16;
+/** "all": every camera on the wall at once, in a grid fitted to the screen. */
+export type Layout = "auto" | 1 | 4 | 9 | 16 | "all";
 
 interface AuthState {
   user: User | null;

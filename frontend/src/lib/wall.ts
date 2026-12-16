@@ -103,6 +103,24 @@ export function bento(n: number): Bento {
 export const bentoCells = (b: Bento) => b.cols * b.rows - b.feature.cols * b.feature.rows + 1;
 
 /**
+ * Columns and rows that make `n` 16:9 pictures as large as a `w`×`h` space
+ * allows; among equal sizes, the one with fewest empty cells. For a wall of
+ * any number of cameras, such as a big screen in a hall.
+ */
+export function largestFit(n: number, w: number, h: number, gap: number): { cols: number; rows: number } {
+  let best = { cols: 1, rows: n, size: -1, empty: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (w - (cols - 1) * gap) / cols;
+    const ch = (h - (rows - 1) * gap) / rows;
+    const size = Math.min(cw, (ch * 16) / 9);
+    const empty = cols * rows - n;
+    if (size > best.size + 0.5 || (Math.abs(size - best.size) <= 0.5 && empty < best.empty)) best = { cols, rows, size, empty };
+  }
+  return { cols: best.cols, rows: best.rows };
+}
+
+/**
  * Columns and rows for `n` 16:9 pictures in a `w`×`h` space: the even grid,
  * unless another arrangement makes the pictures clearly larger.
  */

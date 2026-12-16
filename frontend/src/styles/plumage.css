@@ -3075,3 +3075,67 @@ input[type="radio"],
   grid-column: 1 / -1;
   font-size: var(--fs-xs);
 }
+
+/* ---------------------------------------------------------------------------
+   Every camera at once, and the wall alone on a big screen.
+   --------------------------------------------------------------------------- */
+
+.wall-many {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* Small cells: smaller labels, nothing else over the picture. */
+.grid.dense .hud {
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+}
+
+.grid.dense .hud-chip {
+  gap: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.grid.dense .hud-corner,
+.grid.dense .tile-corners {
+  display: none;
+}
+
+.grid.dense .tile-state {
+  gap: 4px;
+  font-size: 11px;
+}
+
+.grid.dense .tile-retry {
+  min-height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.wall.big-screen {
+  background: #000;
+}
+
+.wall.big-screen .wall-toolbar,
+.wall.big-screen .dock {
+  display: none;
+}
+
+.wall.big-screen .wall-body {
+  padding: 0;
+}
+
+.wall.big-screen .tile.empty-slot {
+  border: 0;
+  background: transparent;
+}
+
+.wall.big-screen.idle,
+.wall.big-screen.idle * {
+  cursor: none;
+}
