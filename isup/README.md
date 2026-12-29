@@ -53,9 +53,11 @@ libHCISUPAlarm.so libHCISUPSS.so` и папка `HCAapSDKCom/`.
 В `.env` (рядом с `docker-compose.yml`):
 
 ```
-COMPOSE_PROFILES=isup
+COMPOSE_PROFILES=recognizer,isup
 ARGUS_ISUP_PUBLIC_IP=<внешний IP офиса, на который будут звонить устройства>
 ```
+
+`recognizer` в списке нужен, если распознавание работает на этом же сервере.
 
 На роутере пробросьте на сервер (192.168.5.103):
 

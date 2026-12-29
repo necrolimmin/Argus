@@ -26,8 +26,12 @@ class Settings(BaseSettings):
     login_lock_minutes: int = 10
 
     go2rtc_url: str = "http://go2rtc:1984"
-    # How the recognizer reaches go2rtc's RTSP restream.
+    # go2rtc's RTSP restream as the backend reaches it (video checks). With a
+    # password on go2rtc's RTSP server it goes in here: rtsp://user:pass@go2rtc:8554
     go2rtc_rtsp_url: str = "rtsp://go2rtc:8554"
+    # The same restream as the recognizer reaches it, when the recognizer runs
+    # on another server (rtsp://user:pass@<this server>:8554). Empty = go2rtc_rtsp_url.
+    recognizer_rtsp_url: str = ""
     recognizer_url: str = "http://recognizer:8100"
     # Network discovery service (Docker: host networking). Empty = run
     # discovery inside the backend, which is what development on one PC uses.

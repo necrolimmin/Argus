@@ -32,8 +32,12 @@ services:
       ARGUS_DATABASE_URL: postgresql+asyncpg://argus:${POSTGRES_PASSWORD}@db:5432/argus
       ARGUS_MEDIA_DIR: /data/media
       ARGUS_GO2RTC_URL: http://go2rtc:1984
-      ARGUS_GO2RTC_RTSP_URL: rtsp://go2rtc:8554
-      ARGUS_RECOGNIZER_URL: http://recognizer:8100
+      # With a password on go2rtc's RTSP server: rtsp://user:pass@go2rtc:8554
+      ARGUS_GO2RTC_RTSP_URL: ${ARGUS_GO2RTC_RTSP_URL:-rtsp://go2rtc:8554}
+      # Recognition on another server (docker-compose.recognizer.yml): its
+      # address, and how it reaches this server's restream.
+      ARGUS_RECOGNIZER_URL: ${ARGUS_RECOGNIZER_URL:-http://recognizer:8100}
+      ARGUS_RECOGNIZER_RTSP_URL: ${ARGUS_RECOGNIZER_RTSP_URL:-}
       ARGUS_SCANNER_URL: http://host.docker.internal:8200
       TZ: ${ARGUS_TIMEZONE:-Asia/Tashkent}
     extra_hosts:
@@ -61,6 +65,10 @@ services:
     restart: unless-stopped
     environment:
       ARGUS_PUBLIC_HOST: ${ARGUS_PUBLIC_HOST}
+      # A password on the RTSP restream, for a recognizer on another server.
+      # Empty means no password.
+      ARGUS_RTSP_USER: ${ARGUS_RTSP_USER:-}
+      ARGUS_RTSP_PASSWORD: ${ARGUS_RTSP_PASSWORD:-}
     # go2rtc writes streams added through its API (with camera passwords)
     # back into its config, so it runs on a fresh working copy kept in a
     # volume instead of the file from the repository.
@@ -71,6 +79,9 @@ services:
     ports:
       - "8555:8555/tcp"
       - "8555:8555/udp"
+      # The RTSP restream, for a recognizer on another server. Only this
+      # machine by default; set ARGUS_RTSP_BIND to the LAN address to open it.
+      - "${ARGUS_RTSP_BIND:-127.0.0.1}:8554:8554"
 
   # Hikvision devices that connect to Argus by themselves (ISUP 5.0). Needs
   # the Hikvision ISUP SDK in isup/sdk and isup/inc, so it only starts with
@@ -87,7 +98,7 @@ services:
       CMS_PORT: ${ARGUS_ISUP_PORT:-17660}
       STREAM_PORT: ${ARGUS_ISUP_VIDEO_PORT:-17661}
       API_TOKEN: ${ARGUS_SERVICE_TOKEN}
-      RTSP_BASE: rtsp://go2rtc:8554
+      RTSP_BASE: ${ARGUS_GO2RTC_RTSP_URL:-rtsp://go2rtc:8554}
       TZ: ${ARGUS_TIMEZONE:-Asia/Tashkent}
     ports:
       - "${ARGUS_ISUP_PORT:-17660}:${ARGUS_ISUP_PORT:-17660}/tcp"
@@ -104,12 +115,16 @@ services:
       - go2rtc
     environment:
       API_TOKEN: ${ARGUS_SERVICE_TOKEN}
-      RTSP_BASE: rtsp://go2rtc:8554
+      RTSP_BASE: ${ARGUS_GO2RTC_RTSP_URL:-rtsp://go2rtc:8554}
       TZ: ${ARGUS_TIMEZONE:-Asia/Tashkent}
 
+  # Face recognition on this server's GPU: starts with "recognizer" in
+  # COMPOSE_PROFILES. On a GPU server of its own it runs from
+  # docker-compose.recognizer.yml instead.
   recognizer:
     logging: *logging
     build: ./recognizer
+    profiles: ["recognizer"]
     restart: unless-stopped
     environment:
       ARGUS_BACKEND_URL: http://backend:8000

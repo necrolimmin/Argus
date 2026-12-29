@@ -1,0 +1,41 @@
+# Face recognition alone, on a GPU server of its own, while the rest of Argus
+# runs from docker-compose.yml on another server. See README.md, section
+# "Распознавание на отдельном сервере".
+#
+#   docker compose -f docker-compose.recognizer.yml up -d --build
+#
+# Reads .env next to this file: ARGUS_BACKEND_URL (the site server, e.g.
+# http://192.168.5.20) and ARGUS_SERVICE_TOKEN (the same as on the site server).
+name: argus-recognizer
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  recognizer:
+    logging: *logging
+    build: ./recognizer
+    restart: unless-stopped
+    environment:
+      ARGUS_BACKEND_URL: ${ARGUS_BACKEND_URL:?set ARGUS_BACKEND_URL in .env to the site server}
+      ARGUS_SERVICE_TOKEN: ${ARGUS_SERVICE_TOKEN:?set ARGUS_SERVICE_TOKEN in .env}
+      TZ: ${ARGUS_TIMEZONE:-Asia/Tashkent}
+    # The site's backend sends employee photos here (ARGUS_RECOGNIZER_URL
+    # there). Calls need the service token; open the port to that server only.
+    ports:
+      - "${ARGUS_RECOGNIZER_BIND:-0.0.0.0}:8100:8100"
+    volumes:
+      - models:/root/.insightface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  models:

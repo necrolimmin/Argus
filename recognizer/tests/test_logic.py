@@ -156,3 +156,20 @@ def test_reader_decodes_key_frames_only_when_idle(tmp_path):
     # after it until the gap is known at 2 s, then key frames only: 1 + 24 + 2.
     assert decoded(False) == 75
     assert decoded(True) == 27
+
+
+def test_photo_check_needs_the_service_token():
+    from argus_recognizer.main import token_ok
+
+    assert token_ok("svc", "svc")
+    assert not token_ok("other", "svc")
+    assert not token_ok("", "svc")
+    assert not token_ok(None, "svc")
+
+
+def test_restream_password_stays_out_of_logs():
+    from argus_recognizer.stream import masked
+
+    text = "Server returned 401 Unauthorized: 'rtsp://argus:3f9a@10.0.0.5:8554/cam_ab_sub'"
+    assert masked(text) == "Server returned 401 Unauthorized: 'rtsp://***@10.0.0.5:8554/cam_ab_sub'"
+    assert masked("rtsp://go2rtc:8554/cam_ab_sub") == "rtsp://go2rtc:8554/cam_ab_sub"

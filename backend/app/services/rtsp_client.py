@@ -1,15 +1,32 @@
 """Just enough RTSP to read one video track over TCP: go2rtc's restream and the like."""
 
 import asyncio
-from urllib.parse import urlsplit
+import base64
+from urllib.parse import unquote, urlsplit, urlunsplit
+
+
+def bare(url: str) -> str:
+    """The address without a user name and password: those never go into a request line."""
+    parts = urlsplit(url)
+    if "@" not in parts.netloc:
+        return url
+    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
 
 
 class Rtsp:
-    """Just enough RTSP to play one video track over TCP."""
+    """Just enough RTSP to play one video track over TCP.
+
+    A user name and password in the address are sent as Basic authorization,
+    which is what go2rtc asks for when its RTSP server has a password.
+    """
 
     def __init__(self, url: str):
         parts = urlsplit(url)
         self.host, self.port = parts.hostname or "localhost", parts.port or 554
+        self.auth = ""
+        if parts.username is not None:
+            pair = f"{unquote(parts.username)}:{unquote(parts.password or '')}"
+            self.auth = "Basic " + base64.b64encode(pair.encode()).decode()
         self.cseq = 0
         self.reader: asyncio.StreamReader | None = None
         self.writer: asyncio.StreamWriter | None = None
@@ -19,7 +36,9 @@ class Rtsp:
 
     async def request(self, method: str, url: str, headers: dict[str, str]) -> tuple[int, dict[str, str], bytes]:
         self.cseq += 1
-        lines = [f"{method} {url} RTSP/1.0", f"CSeq: {self.cseq}", "User-Agent: argus-measure"]
+        lines = [f"{method} {bare(url)} RTSP/1.0", f"CSeq: {self.cseq}", "User-Agent: argus-measure"]
+        if self.auth:
+            lines.append(f"Authorization: {self.auth}")
         lines += [f"{k}: {v}" for k, v in headers.items()]
         self.writer.write(("\r\n".join(lines) + "\r\n\r\n").encode())
         await self.writer.drain()

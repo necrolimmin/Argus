@@ -1,10 +1,18 @@
 import logging
+import re
 import threading
 import time
 
 import numpy as np
 
 log = logging.getLogger(__name__)
+
+_USERINFO = re.compile(r"(rtsps?://)[^@/\s]*@")
+
+
+def masked(text: str) -> str:
+    """Error text without the password of go2rtc's restream (PyAV quotes the address)."""
+    return _USERINFO.sub(r"\1***@", text)
 
 
 class KeyGate:
@@ -83,7 +91,7 @@ class CameraReader(threading.Thread):
                 self._read()
                 backoff = 2.0
             except Exception as exc:  # noqa: BLE001
-                log.warning("camera %s: %s", self.camera_id, exc)
+                log.warning("camera %s: %s", self.camera_id, masked(str(exc)))
             self.connected = False
             if self._halt.wait(backoff):
                 break

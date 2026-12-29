@@ -6,8 +6,14 @@ api:
   listen: ":1984"
 
 rtsp:
-  # Restream used by the recognizer; not published.
+  # Restream used by the recognizer, and where the bridges publish video.
+  # Published only to this machine unless ARGUS_RTSP_BIND says otherwise.
   listen: ":8554"
+  # A password, for a recognizer on another server. Unset or empty means no
+  # password ("${NAME:}" is empty when NAME is not set). go2rtc itself
+  # connects from 127.0.0.1, which needs none.
+  username: "${ARGUS_RTSP_USER:}"
+  password: "${ARGUS_RTSP_PASSWORD:}"
 
 webrtc:
   listen: ":8555"

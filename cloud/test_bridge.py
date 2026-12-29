@@ -180,3 +180,10 @@ def test_session_sign_and_find():
     assert bridge._find(res, "N1", 2) is None
     assert bridge._find(res, "C1", 1)["deviceSerial"] == "C1"
 
+
+
+
+def test_restream_password_stays_out_of_logs():
+    line = "[out#0/rtsp] Error opening output rtsp://argus:s3cret@go2rtc:8554/cam_ab_sub: 401"
+    assert bridge.masked(line) == "[out#0/rtsp] Error opening output rtsp://***@go2rtc:8554/cam_ab_sub: 401"
+    assert bridge.masked("rtsp://go2rtc:8554") == "rtsp://go2rtc:8554"

@@ -12,8 +12,8 @@ key frames. While the first reader is still connected a second one is
 opened: its wait for a key frame shows whether a newcomer to a stream that is
 already open gets a picture at once or waits for the camera's next key frame.
 
-Nothing printed carries a password: the restream needs none, and only the
-names of cameras are read from the database. ISUP and cloud streams are
+Nothing printed carries a password: the restream address (which may hold
+go2rtc's own RTSP password) is never printed, and only the names of cameras are read from the database. ISUP and cloud streams are
 woken up by the backend itself when someone watches; they are measured only
 when they are already arriving.
 """

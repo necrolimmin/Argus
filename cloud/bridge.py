@@ -56,6 +56,13 @@ QUEUE_BYTES = 8 * 1024 * 1024
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cloud-bridge")
 
+_USERINFO = re.compile(r"(rtsps?://)[^@/\s]*@")
+
+
+def masked(text: str) -> str:
+    """Text without the password of go2rtc's RTSP server, which RTSP_BASE may carry."""
+    return _USERINFO.sub(r"\1***@", text)
+
 
 def offline_pause(refusals: int) -> int:
     """Seconds before asking the relay again for a device it reported missing.
@@ -224,13 +231,22 @@ class Pump:
                *probe, "-f", fmt, "-i", "pipe:0",
                "-map", "0:v:0", "-an", "-c:v", "copy", "-f", "rtsp", "-rtsp_transport", "tcp",
                f"{RTSP_BASE}/{target}"]
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        # ffmpeg quotes the output address in its errors: they pass through masked().
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.PIPE)
         self.q: deque[bytes] = deque()
         self.size = 0
         self.cv = threading.Condition()
         self.dropping = False
         self.closed = False
         threading.Thread(target=self._write, daemon=True).start()
+        threading.Thread(target=self._errors, daemon=True).start()
+
+    def _errors(self) -> None:
+        for raw in self.proc.stderr:
+            line = masked(raw.decode("utf-8", "replace").rstrip())
+            if line:
+                log.warning("%s: ffmpeg: %s", self.target, line)
 
     def alive(self) -> bool:
         return not self.closed and self.proc.poll() is None
@@ -568,7 +584,7 @@ def main() -> None:
     if not API_TOKEN:
         log.warning("API_TOKEN is empty: the API refuses everything but /health")
     server = ThreadingHTTPServer(("0.0.0.0", API_PORT), Api)
-    log.info("cloud bridge ready: API %d, publishing to %s", API_PORT, RTSP_BASE)
+    log.info("cloud bridge ready: API %d, publishing to %s", API_PORT, masked(RTSP_BASE))
     server.serve_forever()
 
 

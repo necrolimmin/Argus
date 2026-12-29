@@ -20,7 +20,9 @@ class FaceCheckError(Exception):
 async def embed_photo(image: bytes, filename: str) -> bytes:
     """Return the float32 embedding of the single face on the photo."""
     try:
-        async with httpx.AsyncClient(base_url=get_settings().recognizer_url, timeout=30) as c:
+        settings = get_settings()
+        async with httpx.AsyncClient(base_url=settings.recognizer_url, timeout=30,
+                                     headers={"X-Service-Token": settings.service_token}) as c:
             r = await c.post("/embed", files={"image": (filename, image)})
     except httpx.HTTPError as exc:
         raise RecognizerUnavailable() from exc

@@ -185,11 +185,14 @@ struct Stream {
     bool start_ffmpeg() {
         // No "-fflags nobuffer": it swallows the first keyframe. ffmpeg runs
         // without the SDK's library path, whose old OpenSSL/zlib break it.
+        // RTSP_BASE may carry go2rtc's RTSP password, and ffmpeg quotes the
+        // output address in its errors: they go to the log through sed.
         std::string cmd =
-            "exec env -u LD_LIBRARY_PATH ffmpeg -hide_banner -loglevel warning -nostdin"
+            "env -u LD_LIBRARY_PATH ffmpeg -hide_banner -loglevel warning -nostdin"
             " -fflags +genpts+discardcorrupt -probesize 1000000 -analyzeduration 1000000"
             " -f mpeg -i pipe:0 -map 0:v:0 -c:v copy -an"
-            " -f rtsp -rtsp_transport tcp " + g_rtsp_base + "/" + target;
+            " -f rtsp -rtsp_transport tcp '" + g_rtsp_base + "/" + target + "'"
+            " 2>&1 >/dev/null | env -u LD_LIBRARY_PATH sed -u -E 's#(rtsps?://)[^@/ ]*@#\\1***@#g' >&2";
         ff = popen(cmd.c_str(), "w");
         if (!ff) return false;
         writer = std::thread([this] { feed(); });

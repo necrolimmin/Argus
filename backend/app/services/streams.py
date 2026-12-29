@@ -122,7 +122,9 @@ def playable_quality(cam: Camera, quality: StreamQuality) -> StreamQuality:
 def restream_url(cam: Camera) -> str:
     """Where the recognizer reads this camera from (through go2rtc)."""
     q = playable_quality(cam, cam.recognition_stream)
-    return f"{get_settings().go2rtc_rtsp_url}/{stream_name(cam.id, q)}"
+    settings = get_settings()
+    base = (settings.recognizer_rtsp_url or settings.go2rtc_rtsp_url).rstrip("/")
+    return f"{base}/{stream_name(cam.id, q)}"
 
 
 class Go2rtcError(Exception):
